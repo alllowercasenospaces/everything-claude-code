@@ -1,6 +1,6 @@
 # Test plan
 
-As of 2026-12-11. 69 test cases (T-001 to T-069). No test in this plan has run: every status is "not run" unless a section says otherwise. Section 7 lists the fixture recipes that did run during this catalog work.
+As of 2026-12-11. 69 test cases. Identifiers are grouped by area and run from T-001 to T-106; they are not contiguous. No test in this plan has run: every status is "not run" unless a section says otherwise. Section 7 lists the fixture recipes that did run during this catalog work.
 
 ## 1. Tiers
 
@@ -67,7 +67,7 @@ Generic oracles apply to every upload test: (1) client reports completion; (2) m
 | T-008 | Presigned URL validity and clock skew: use URL at 6 d 23 h, 7 d + 1 min; skew +/-5, 15, 60 min | gate | E-S3 | F-01 | Expired URL gives 403 and client reissues; skew above 15 min gives RequestTimeTooSkewed | S3 error codes | R14 | FM-004, FM-043 |
 | T-009 | CopyObject above 5 GiB per backend: copy a 6 GiB, 20 GiB and 50 GB object via /files/copy | gate | E-S3 | F-01 (random objects) | Copy succeeds or fails with a documented error; no partial object left | museum log 'failed to copy' | R22, R26 | FM-016 |
 | T-010 | Replication off and on: temp disk use for a 50 GB and 194 GiB object | gate | E-NAS | F-01 | Off: no local copy. On: needs size + 2 GiB; failure is clean | museum disk metric | R27 | FM-017 |
-| T-011 | Deletion of a 50 GB file: trash, queue, ZFS reclaim with and without snapshot | soak | E-NAS | F-01 | Space returns only after 30 d trash + 45 d queue + snapshot expiry; no orphan object | zfs list; queue table | R24, R29 | FM-020, FM-021, FM-049 |
+| T-011 | Deletion of a 50 GB file: trash, queue, ZFS reclaim with and without snapshot | soak | E-NAS | F-01 | Space returns after the 45 d queue (and the 30 d trash wait unless the trash is emptied) plus snapshot expiry; no orphan object | zfs list; queue table | R24, R29 | FM-020, FM-021, FM-049 |
 | T-012 | Concurrency and guards: two 50 GB uploads at once; lock sweep at 4 h; pending upload guard | gate | E-IOS,E-NAS | F-01 | No duplicate object; disk need equals 4 x size; guard counts grants | client lock log; S3 object count | R14, R16 | FM-006, FM-008 |
 | T-020 | Backend conformance: 10,000-part upload, 5 MiB parts, Content-MD5, ETag form, CORS, path-style, per backend | gate | E-S3 | F-01 | Backend completes 10,000 parts; rejects wrong MD5; returns ETag header; CORS preflight passes | backend and curl output | R01, R10 | FM-013 |
 | T-021 | Part edge cases: 5 GiB single part, 5 MiB minimum, 16 MiB object, 5 GiB + 1 B | gate | E-S3 | F-01 | Matches server bounds and backend limits | S3 error codes | R10 | FM-013, FM-003 |
@@ -110,7 +110,7 @@ Generic oracles apply to every upload test: (1) client reports completion; (2) m
 | T-083 | Pool exhaustion drill: fill to 70, 80, 90 percent; alert behavior; one 194 GiB upload at 85 percent | gate | E-NAS | F-01 | Alert fires at 70 percent; upload fails cleanly at ENOSPC | alert log | R09, R28 | FM-019, FM-040 |
 | T-084 | Storage migration: zfs send/receive and rclone bucket copy; museum and clients keep working | gate | E-NAS | F-01 | No client rehash or re-upload; HeadObject size check passes | museum log | R25 | FM-054 |
 | T-085 | Upgrade and rollback of the museum fork, backend and TrueNAS app with a 50 GB object present | gate | E-NAS | F-01 | Rollback leaves data readable | version report | R29 | FM-055 |
-| T-086 | Compatibility matrix: stock client vs fork server; fork client vs stock server; old client vs new server | gate | E-IOS,E-AND,E-NAS | none | Documented working pairs; no 410 surprises | HTTP status log | R29 | FM-039 |
+| T-086 | Compatibility matrix: stock client vs fork server; fork client vs stock server; old client vs new server | gate | E-IOS,E-AND,E-NAS | none | Documented working pairs; no 410 or 426 surprises | HTTP status log | R29 | FM-039 |
 | T-087 | Monitoring SLIs: upload success ratio, last-sync age per device, pool use, S3 error rate | gate | E-NAS | none | Each SLI is observable and alerts fire in a drill | dashboard | R28 | FM-009, FM-040 |
 | T-090 | First-run packet capture: every host contacted by iOS, Android, desktop and web clients | smoke | E-IOS,E-AND,E-DESK,E-WEB | none | Only the household server and object store are contacted; capture attached | pcap host list | R06, R07 | FM-035, FM-036 |
 | T-091 | Crash reporting default off; setting persists; no sentry host contacted | smoke | E-IOS,E-AND | none | Default false; toggle works | pcap; unit test | R07 | FM-036 |

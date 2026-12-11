@@ -4,7 +4,7 @@ Status: proposed. Date: 2026-12-11.
 
 ## Context and problem statement
 
-Three gates disagree today: web compares plaintext with `>=` (`upload-service.ts:529`), mobile compares estimated encrypted bytes with `>` (`file_uploader.dart:955-958`), the server compares encrypted bytes with `<=` (`file.go:88`) [V]. Clients hold their own constants.
+Three gates disagree today: web compares plaintext with `>=` (`upload-service.ts:529`), mobile compares estimated encrypted bytes with `>` (`file_uploader.dart:955-959`), the server compares encrypted bytes with `<=` (`file.go:88`) [V]. Clients hold their own constants.
 
 ## Decision drivers
 

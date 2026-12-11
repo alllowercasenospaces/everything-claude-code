@@ -455,10 +455,12 @@ function renderCrosswalk(m, v) {
   out.push('');
   out.push('## Known differences');
   out.push('');
-  out.push('- The catalog README tallies evidence labels as 70 verified, 22 agent-reported, 29 inferred and 29 unverified. `parameters.yaml` holds 71, 21, 29 and 29. The plan quotes the YAML counts.');
-  out.push('- Hypothesis H-53 warns that a build keeping the production default endpoint sends parts through the vendor upload proxy. The proxy applies only while the effective endpoint equals the production endpoint, and a saved endpoint setting overrides the build default. See `../EVIDENCE.md` section 3, item 9.');
-  out.push('- `parameters.yaml` says Python scripts under `fixtures/tools/` generate it. Those scripts are not part of this snapshot. Edit the YAML directly, append new parameters at the end and never reuse an identifier.');
+  out.push('The plan records every edit made to the imported files in `CORRECTIONS.md`. These differences remain.');
+  out.push('');
   out.push('- `00-README.md` lists catalog files that this snapshot omits: the threat model, the fixtures, the risk-register CSV, the competitor watch, the governance file, the upstream draft, the glossary, the completeness audit and ADRs 0004, 0005, 0007 and 0009. The plan carries their substance through the tables above and through `../EVIDENCE.md`. The outcomes of hypotheses H-01 to H-45 sat in the omitted audit, so `SEED-HYPOTHESES.md` lists those hypotheses without outcomes.');
+  out.push('- The catalog quotes evidence tallies (72 verified, 21 agent-reported, 30 inferred, 27 unverified after the corrections). The plan quotes the same counts from `parameters.yaml`.');
+  out.push('- Failure-mode scores were not re-run after the corrections. FM-024 may score lower and FM-050 higher once WP-40 measures them.');
+  out.push('- Identifiers that point outside this snapshot (`PW-nn`, `T-069`, `E0-Sn`, `G0` to `G4`, `U-nn`) are explained in `CORRECTIONS.md`.');
   out.push('');
   return out.join('\n');
 }

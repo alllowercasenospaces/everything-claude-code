@@ -12,7 +12,7 @@ Q-10,"Who posts the upstream discussion, and under which identity?",The owner.,G
 Q-11,Is 194 GiB a sufficient per-file maximum?,Yes; the largest known video is far smaller.,G0,CQ-01
 Q-12,Does the household need on-device search and face grouping on day one?,No; machine learning stays off until the LAN model mirror (WP-51) is ready.,G1,CQ-03
 Q-13,What budget and calendar bound the effort?,"Two weeks of agent effort, funded gate by gate.",G0,CQ-05
-Q-14,"Is one client package per upload grant enough for device attribution (R23), or must each file carry a device label?",Enough for now; a device label is a follow-up design.,G2,CQ-07
+Q-14,"The server deletes the client package when an upload commits, so a stored file keeps no uploader identity. Must each file carry a device label for R23?","Yes, as a follow-up design after the stock-behavior audit (WP-68); the first build does not carry it.",G2,CQ-07
 Q-15,Is import of Apple Photos albums and shared-album membership (R30) in scope?,Deferred; the work is independent of file size.,G2,CQ-08
 Q-16,Which display and device judge HDR for R33?,The iPhone's own display plus one HDR monitor.,G3,CQ-09
 Q-17,"Can you supply a real 50 GB+ HDR iCloud video for acceptance, and a Mac for the fallback route?",Synthetic files until G1; your real video at G2.,G2,CQ-10

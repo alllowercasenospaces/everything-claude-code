@@ -49,7 +49,7 @@ WP-23,E3,L3,test,both,2,5.25,7.25,WP-21;WP-32,R10;R21,false,false,Android playba
 WP-34,E3,L4,build,agent,2,5.25,7.25,WP-32,R11;R12;R26,false,false,Export tool with manifest and hash verification,Export with sidecar manifest; Live Photo pairs; resumable.
 WP-41,E3,L5,build,agent,4,7.25,11.25,WP-15,R10;R11;R21,true,false,Ranged-decrypt streaming of originals (stretch),Playback starts before the full download; HDR preserved.
 WP-42,E3,L5,decision,agent,0.5,5.25,5.75,,R11;R21,false,false,HDR derivative decision,ADR-005: keep the SDR derivative or add HDR HLS.
-WP-43,E3,L5,build,agent,2,7.25,9.25,WP-15,R10;R14,false,false,Resumable download with disk preflight,Download resumes after interruption; partial files cleaned up.
+WP-43,E3,L5,build,agent,2,7.25,9.25,WP-15,R10;R14,false,false,Resumable download with disk preflight,Download resumes after interruption; partial files cleaned up; the video cache holds fewer objects.
 WP-44,E3,L5,test,owner,2,7.25,9.25,WP-12;WP-34,R12;R33,false,false,Live Photo and Apple media-type matrix,"Round-trip results for HEIC, ProRAW, Live Photo, ProRes, slow motion and time-lapse."
 WP-53,E4,L6,build,both,1,5.25,6.25,WP-51,R07,false,false,Continuous egress monitoring,Gateway DNS-log alerts on vendor hosts.
 WP-65,E4,L7,test,owner,2,9.25,11.25,WP-64;WP-92;WP-15;WP-44,R03;R04;R07;R22;R27;R33,false,false,Final R33 acceptance,"Real 50 GB+ iCloud HDR video; interruption; HDR playback; hash; Live Photo; second-account denial; offline LAN; fresh-install recovery; inventory reconciliation of the pilot library (counts, hashes, metadata)."

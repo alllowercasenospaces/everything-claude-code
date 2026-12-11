@@ -11,7 +11,7 @@ Turn "Ente must accept, store, play and export 50 GB+ HDR videos" into a complet
 | File | What it holds |
 |---|---|
 | `01-system-model.md` | Actors, components, trust boundaries, flows (Mermaid), 45-row size-sensitivity table, derived arithmetic, 8 deltas against the evidence pack |
-| `parameters.yaml` | 150 parameters P-001 to P-150 across 20 lenses (generated from `fixtures/tools/params_a.py` and `params_b.py`) |
+| `parameters.yaml` | 150 parameters P-001 to P-150 across 20 lenses (append-only; edited directly in this repository) |
 | `02-factor-interactions.md` | 24 interaction hypotheses, 58-row pairwise array, 10 three-way cases, tiers |
 | `03-failure-modes.md` | 58-row FMEA, 24 STPA unsafe control actions, 32-row pre-mortem |
 | `threat-model.md` | STRIDE for 9 boundaries, 8 abuse cases, MASVS map, SLSA target, privacy inventory |
@@ -37,7 +37,7 @@ Turn "Ente must accept, store, play and export 50 GB+ HDR videos" into a complet
 5. Failure analysis: FMEA, STPA, STRIDE, pre-mortem.
 6. Verification: every parameter and failure mode maps to tests; every test names fixture, oracle and observability.
 7. Operability: SLIs, alerts, runbook outlines and capacity formulas in `09-governance.md` section 7.
-8. Audit: `13-completeness-audit.md`; `fixtures/tools/validate_catalog.py` enforces cross-references.
+8. Audit: `13-completeness-audit.md` and a cross-reference validator, both outside this snapshot.
 
 ## Taxonomy
 
@@ -45,14 +45,14 @@ IDs: requirements `R01-R33`, parameters `P-nnn`, failure modes `FM-nnn`, tests `
 
 ## How to extend
 
-Edit the Python data under `fixtures/tools/` (never the generated files), rebuild with `build_parameters.py`, `build_docs.py`, `build_tables.py` and `build_audit.py`, then run `validate_catalog.py` and markdownlint with `fixtures/tools/markdownlint.json`. Append new parameters at the end of `params_b.py` so IDs stay stable. Details: `09-governance.md` section 1.
+Edit `parameters.yaml` and the Markdown files directly. Append new parameters at the end so IDs stay stable, keep cross-references in both directions and log each change in `CORRECTIONS.md`. The generating session used Python scripts that this snapshot does not carry. Details: `README.md` in this directory.
 
 ## Status per step
 
 | Step | Status |
 |---|---|
 | 1 System model | complete (M1) |
-| 2 Factors | complete; 150 parameters; 29 are [U] and wait for spikes |
+| 2 Factors | complete; 150 parameters; 27 are [U] and wait for spikes |
 | 3 Levels | complete for the numeric ladder; unmeasured levels flagged [U] |
 | 4 Interactions | complete; array verified by script |
 | 5 Failure modes | complete; scores are [I] estimates |
@@ -60,19 +60,16 @@ Edit the Python data under `fixtures/tools/` (never the generated files), rebuil
 | 7 Operability | outline level |
 | 8 Audit | complete (M4) |
 
-## Deviations from SPEC.md in this run
+## Provenance
 
-- No git repository and no push. The tree is a local directory published as an artifact. Commits were not made; the process rule on commit cadence did not apply.
-- The tools `list_files`, `read_file` and `publish_files` named in the task did not exist in this session. The pack was read with the Artifact tool and the catalog was published with it. `index.html` is a plain linked list; the Artifact tool adds the document skeleton, so the file itself carries a `<title>` and the `claude:search` meta tag but no DOCTYPE of its own. Files with `.yaml`, `.py` and `.sh` extensions ship as `text/plain`.
-- The pinned commit equaled the default-branch head, so no checkout detour was needed.
-- Mermaid diagrams were written but not rendered.
+The generating session had no git repository and published the catalog as a standalone artifact. This copy lives in the repository and is maintained here; `CORRECTIONS.md` logs every change since the import. The five Mermaid diagrams in `01-system-model.md` were checked with Mermaid 11 and render without errors.
 
 ## Hand-off
 
 ### Complete
 
 - System model with 45 size-sensitivity rows, each with the largest file at which it holds.
-- 150 parameters over 20 lenses; 70 [V], 22 [A], 29 [I], 29 [U].
+- 150 parameters over 20 lenses; 72 [V], 21 [A], 30 [I], 27 [U].
 - 58 failure modes with RPN arithmetic, 24 unsafe control actions, 32 pre-mortem rows, STRIDE over 9 boundaries.
 - 69 tests with oracles; 58 pairwise rows verified; traceability for R01 to R33 (R30 explicitly unaffected).
 - Source findings that go beyond the evidence pack (see `01-system-model.md` section 9 and `SEED-HYPOTHESES-ADDED.md`): 4 h lock sweep, 14 d temp-object expiry, 15 s double iCloud fetch, no device free-disk pre-check, single `CopyObject`, three disagreeing size gates, retry only on HTTP 520, vendor upload proxy tied to the default endpoint.

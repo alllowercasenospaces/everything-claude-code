@@ -38,7 +38,7 @@ Gaps that `13-completeness-audit.md` could not close appear here with a Q number
 
 | Gap | Question |
 |---|---|
-| R23 device attribution has no per-file device identifier in the server schema | Q-07 |
+| R23 device attribution has no per-file device identifier in the server schema, and the client package is deleted when the upload commits (H-61) | Q-07 |
 | R30 album membership not covered by the size work | Q-08 |
 | No server-side inventory for R15 reconciliation | Q-07 (extend to inventory) and T-104 |
 | Backend conformance values unknown (H-05) | answered only by T-020; no owner action |

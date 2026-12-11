@@ -21,7 +21,7 @@ R19,"Clients, gallery and family access",GrapheneOS,hard,guard,L3,unknown,Build 
 R20,"Clients, gallery and family access",macOS and Linux,hard,guard,L4,unknown,Desktop app and CLI must handle bulk import and export of large files.
 R21,"Clients, gallery and family access",Gallery,hard,direct,L5,unknown,Large videos must appear and play in the normal timeline.
 R22,"Clients, gallery and family access",Family access,hard,guard,L7,unknown,Second-account denial applies to large files too.
-R23,"Clients, gallery and family access",Device attribution,hard,baseline,L7,unknown,Audit what the server records per upload.
+R23,"Clients, gallery and family access",Device attribution,hard,baseline,L7,unknown,"Audit what the server records per upload. Stock code keeps no uploader identity per file once an upload commits (EVIDENCE.md section 3, item 11)."
 R24,"Clients, gallery and family access",Deletion semantics,hard,baseline,L7,unknown,"Audit trash, retention and free-up-space behavior."
 R25,"Portability, recovery and longevity",Storage migration,hard,guard,L10,unknown,Bucket-to-bucket move must not require re-upload.
 R26,"Portability, recovery and longevity",Exit path,hard,direct,L4,partial,CLI export verifies hashes; manifests and Live Photo pairing need work.

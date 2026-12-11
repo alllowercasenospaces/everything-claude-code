@@ -257,7 +257,7 @@ Weights: Satisfies R10 30, Time to first proof 15, Low maintenance 15, Privacy a
 | RK-10 | iCloud download of a 50 GB original restarts after interruption | client | 3 | 4 | 3 | 12 | Medium | 36 | G2 | WP-13 WP-33 | U | CR-02 |
 | RK-25 | The upload-lock sweep frees locks older than 4 hours, so a long transfer can lose its lock before commit | client | 3 | 4 | 3 | 12 | Medium | 36 | G2 | WP-13 WP-14 | V | CR-23 |
 | RK-29 | A network error during the commit call discards a finished upload, so a 50 GB transfer restarts from zero | client | 3 | 4 | 3 | 12 | Medium | 36 | G2 | WP-13 WP-14 WP-63 | V | CR-24 |
-| RK-30 | Download or playback needs 2 to 3 times the file size in free space on the viewing device | media | 4 | 3 | 3 | 12 | Medium | 36 | G3 | WP-40 WP-15 WP-43 | I | CR-30 |
+| RK-30 | Download or playback needs about 2 times the file size in free space on the viewing device, and the video cache keeps originals with no byte cap | media | 4 | 3 | 3 | 12 | Medium | 36 | G3 | WP-40 WP-15 WP-43 | I | CR-30 |
 | RK-09 | Phone runs out of temporary space (about 2x the file size) | client | 4 | 3 | 1 | 12 | Medium | 12 | G2 | WP-13 WP-14 | I | CR-03 |
 | RK-12 | Data loss through DR gaps (database and objects mismatch, lost recovery key) | operations | 2 | 5 | 4 | 10 | Medium | 40 | G4 | WP-92 WP-93 WP-65 | I | CR-09 CR-10 |
 | RK-26 | Uploaded bytes differ from the iCloud original (an edited or transcoded rendition reaches the server) | client | 2 | 5 | 4 | 10 | Medium | 40 | G2 | WP-13 WP-64 WP-44 | U | CR-06 |
@@ -313,7 +313,7 @@ Score = likelihood x impact (1-25). RPN = likelihood x impact x detectability di
 | Q-11 | Is 194 GiB a sufficient per-file maximum? | Yes; the largest known video is far smaller. | G0 | CQ-01 |
 | Q-12 | Does the household need on-device search and face grouping on day one? | No; machine learning stays off until the LAN model mirror (WP-51) is ready. | G1 | CQ-03 |
 | Q-13 | What budget and calendar bound the effort? | Two weeks of agent effort, funded gate by gate. | G0 | CQ-05 |
-| Q-14 | Is one client package per upload grant enough for device attribution (R23), or must each file carry a device label? | Enough for now; a device label is a follow-up design. | G2 | CQ-07 |
+| Q-14 | The server deletes the client package when an upload commits, so a stored file keeps no uploader identity. Must each file carry a device label for R23? | Yes, as a follow-up design after the stock-behavior audit (WP-68); the first build does not carry it. | G2 | CQ-07 |
 | Q-15 | Is import of Apple Photos albums and shared-album membership (R30) in scope? | Deferred; the work is independent of file size. | G2 | CQ-08 |
 | Q-16 | Which display and device judge HDR for R33? | The iPhone's own display plus one HDR monitor. | G3 | CQ-09 |
 | Q-17 | Can you supply a real 50 GB+ HDR iCloud video for acceptance, and a Mac for the fallback route? | Synthetic files until G1; your real video at G2. | G2 | CQ-10 |

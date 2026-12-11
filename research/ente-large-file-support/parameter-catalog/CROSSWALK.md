@@ -37,7 +37,7 @@ The parameter catalog in this directory and the delivery plan in `../MATRIX.md` 
 | RK-27 | CR-27 | RK-18 | Schedule or token budget overruns | Medium |
 | RK-28 | CR-28 | RK-31 | Assets, albums or metadata go missing in migration and nobody notices before iCloud is retired | Medium |
 | RK-29 | CR-29 | RK-32 | The account's storage quota refuses a valid 50 GB upload | Low |
-| RK-30 | CR-30 | RK-30 | Download or playback needs 2 to 3 times the file size in free space on the viewing device | Medium |
+| RK-30 | CR-30 | RK-30 | Download or playback needs about 2 times the file size in free space on the viewing device, and the video cache keeps originals with no byte cap | Medium |
 
 ## Questions for the owner (14)
 
@@ -49,7 +49,7 @@ The parameter catalog in this directory and the delivery plan in `../MATRIX.md` 
 | Q-04 | CQ-04 | Q-02 | Do you accept overnight foreground uploads (charging, Wi-Fi, screen on) for 50 GB+ videos? | G2 |
 | Q-05 | CQ-05 | Q-13 | What budget and calendar bound the effort? | G0 |
 | Q-06 | CQ-06 | Q-07 | Which TrueNAS version, pool layout and free capacity will host the rig? | G0 |
-| Q-07 | CQ-07 | Q-14 | Is one client package per upload grant enough for device attribution (R23), or must each file carry a device label? | G2 |
+| Q-07 | CQ-07 | Q-14 | The server deletes the client package when an upload commits, so a stored file keeps no uploader identity. Must each file carry a device label for R23? | G2 |
 | Q-08 | CQ-08 | Q-15 | Is import of Apple Photos albums and shared-album membership (R30) in scope? | G2 |
 | Q-09 | CQ-09 | Q-16 | Which display and device judge HDR for R33? | G3 |
 | Q-10 | CQ-10 | Q-17 | Can you supply a real 50 GB+ HDR iCloud video for acceptance, and a Mac for the fallback route? | G2 |
@@ -90,7 +90,9 @@ The catalog and the first evidence pack call the epoch 0 spikes E0-S1 to E0-S7. 
 
 ## Known differences
 
-- The catalog README tallies evidence labels as 70 verified, 22 agent-reported, 29 inferred and 29 unverified. `parameters.yaml` holds 71, 21, 29 and 29. The plan quotes the YAML counts.
-- Hypothesis H-53 warns that a build keeping the production default endpoint sends parts through the vendor upload proxy. The proxy applies only while the effective endpoint equals the production endpoint, and a saved endpoint setting overrides the build default. See `../EVIDENCE.md` section 3, item 9.
-- `parameters.yaml` says Python scripts under `fixtures/tools/` generate it. Those scripts are not part of this snapshot. Edit the YAML directly, append new parameters at the end and never reuse an identifier.
+The plan records every edit made to the imported files in `CORRECTIONS.md`. These differences remain.
+
 - `00-README.md` lists catalog files that this snapshot omits: the threat model, the fixtures, the risk-register CSV, the competitor watch, the governance file, the upstream draft, the glossary, the completeness audit and ADRs 0004, 0005, 0007 and 0009. The plan carries their substance through the tables above and through `../EVIDENCE.md`. The outcomes of hypotheses H-01 to H-45 sat in the omitted audit, so `SEED-HYPOTHESES.md` lists those hypotheses without outcomes.
+- The catalog quotes evidence tallies (72 verified, 21 agent-reported, 30 inferred, 27 unverified after the corrections). The plan quotes the same counts from `parameters.yaml`.
+- Failure-mode scores were not re-run after the corrections. FM-024 may score lower and FM-050 higher once WP-40 measures them.
+- Identifiers that point outside this snapshot (`PW-nn`, `T-069`, `E0-Sn`, `G0` to `G4`, `U-nn`) are explained in `CORRECTIONS.md`.

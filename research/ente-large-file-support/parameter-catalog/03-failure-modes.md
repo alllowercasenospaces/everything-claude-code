@@ -29,7 +29,7 @@ As of 2026-12-11. Scales run 1 to 10. Severity (S): 10 means silent data loss or
 | FM-021 | Deleted large objects keep space for 45 d or more | Owner expects space back | DeleteObjectQueue 45 d (queue.go:21) | 4 | 8 | 3 | 96 | Document; admin purge runbook | T-011 | V |
 | FM-022 | Database and objects disagree after restore | Playback fails for some files | Backup order; no periodic consistency check | 9 | 4 | 6 | 216 | Order runbook; consistency script | T-080, T-081 | U |
 | FM-023 | Owner cannot recover (lost recovery key or untested DR) | All data unreadable | Key custody; no rehearsal | 10 | 3 | 8 | 240 | Drill every 6 months; two key holders | T-071, T-081 | A |
-| FM-024 | Download needs 2 to 3 x disk on the viewing device | Download or playback fails on phone | Chunks, combined file, decrypted file coexist (manager.dart:236,403) | 5 | 7 | 5 | 175 | Delete chunks incrementally; pre-check | T-062 | U |
+| FM-024 | Download needs about 2 x disk on the viewing device | Download or playback fails on phone | Encrypted and decrypted files coexist during decrypt, and the decrypted file and its cache copy coexist at the end (decrypt.dart:251, file.dart:343-350); chunks already delete as they join (manager.dart:407-411) | 5 | 7 | 5 | 175 | Pre-check at 2.1 x the file size; lower the video-cache object limit | T-062 | V, I |
 | FM-025 | Playback never starts for large originals | Video downloaded and decrypted but player stays black | Android #14457 for 3.24 GB and 5.12 GB [A]; iOS unknown | 8 | 6 | 6 | 288 | Spike E0-S3; native player path; external player fallback | T-060, T-061 | A |
 | FM-026 | HDR lost in playback or export | SDR or tone-mapped output | Derivative is SDR (hable tone map); wrong player path | 7 | 5 | 5 | 175 | Play original path; HDR oracle | T-060, T-063 | V |
 | FM-027 | Web or desktop crashes on huge file | Tab or app crash | ffmpeg-wasm loads whole file; Electron near 4 GB | 5 | 8 | 2 | 80 | Client class table: 50 GB uses iOS or desktop native | T-052, T-053 | V |
@@ -55,7 +55,7 @@ As of 2026-12-11. Scales run 1 to 10. Severity (S): 10 means silent data loss or
 | FM-047 | Server or object store restarts mid-upload | Parts fail; resume needed | Maintenance, power loss | 4 | 5 | 3 | 60 | Resume test; UPS | T-032 | I |
 | FM-048 | Dedup mismatch creates duplicates or skips a distinct file | Duplicate 50 GB or lost edit | Whole-file BLAKE2b; Live Photo and edit handling | 5 | 4 | 6 | 120 | Dedup matrix | T-047, T-049 | V |
 | FM-049 | Free-up-space removes the only copy | Data loss | Local deletion before server verification | 10 | 3 | 6 | 180 | Verify-then-delete rule; HeadObject check | T-100, T-011 | I |
-| FM-050 | Video cache evicts or bloats | 50 GB re-download or full disk | Cache limits unknown | 4 | 5 | 5 | 100 | Measure cache limits | T-060, T-062 | U |
+| FM-050 | Video cache evicts or bloats | 50 GB re-download or full disk | 50 objects, 3 d stale period, no byte cap (video_cache_manager.dart:6-8) | 4 | 5 | 5 | 100 | Lower the object limit or delete after playback; measure the real behavior | T-060, T-062 | V, I |
 | FM-051 | ML indexing of long videos burns battery or leaks | Heat and battery drain | Frame sampling cost scales with duration [U] | 3 | 5 | 5 | 75 | Cap indexing length | T-065 | U |
 | FM-052 | Client rejects the TLS certificate | No connection on LAN or VPN | Private CA not installed; expiry | 6 | 4 | 2 | 48 | Trust store test; expiry monitor | T-025 | A |
 | FM-053 | Secretstream integrity fails at high chunk counts | Undecryptable file | Counter or nonce handling at 49,664 chunks [U] | 9 | 1 | 7 | 63 | Cross-client decrypt at 194 GiB | T-070 | U |
@@ -80,7 +80,9 @@ As of 2026-12-11. Scales run 1 to 10. Severity (S): 10 means silent data loss or
 | 9 | FM-039 | Fork drifts from upstream | 7 x 6 x 5 = 210 |
 | 10 | FM-006 | Client lock sweep lets a second process re-upload the same file | 6 x 5 x 6 = 180 |
 | 11 | FM-049 | Free-up-space removes the only copy | 10 x 3 x 6 = 180 |
-| 12 | FM-024 | Download needs 2 to 3 x disk on the viewing device | 5 x 7 x 5 = 175 |
+| 12 | FM-024 | Download needs about 2 x disk on the viewing device | 5 x 7 x 5 = 175 |
+
+FM-026 (HDR lost in playback or export) also scores 7 x 5 x 5 = 175 and ties with rank 12.
 
 Arithmetic example: FM-009 has S = 6, O = 9, D = 7, so RPN = 6 x 9 x 7 = 378.
 
@@ -112,7 +114,7 @@ Controllers: the upload controller (`FileUploader` plus `MultiPartUploader`, CP-
 
 | UCA | Control action | Type | Unsafe context | Hazard | Linked FM |
 |---|---|---|---|---|---|
-| UCA-D1 | Start download | Provided | Free storage below 3 x file size | Storage exhaustion during combine | FM-024 |
+| UCA-D1 | Start download | Provided | Free storage below 2 x file size | Storage exhaustion during decrypt or cache insertion | FM-024 |
 | UCA-D2 | Fetch chunk | Not provided | Resume skipped after interruption | Truncated file | FM-024 |
 | UCA-D3 | Combine chunks | Wrong order | Chunk missing or unvalidated | Corrupt ciphertext | FM-053 |
 | UCA-D4 | Decrypt | Provided | Wrong key or header | Garbage plaintext, no hash check | FM-053 |
@@ -120,7 +122,7 @@ Controllers: the upload controller (`FileUploader` plus `MultiPartUploader`, CP-
 | UCA-D6 | Open player | Not provided | Decrypt done but player never starts | Black screen | FM-025 |
 | UCA-D7 | Evict cache | Provided | 50 GB file evicted while playing | Re-download | FM-050 |
 | UCA-D8 | Export file | Provided | No hash verification | Silent corruption | FM-032 |
-| UCA-D9 | Delete chunk files | Too late | After combine and decrypt | 3 x disk use | FM-024 |
+| UCA-D9 | Delete chunk files | Too late | After combine and decrypt (stock code deletes each chunk as it joins, manager.dart:407-411) | 3 x disk use if a fork changes that order | FM-024 |
 
 ## 3. Pre-mortem
 

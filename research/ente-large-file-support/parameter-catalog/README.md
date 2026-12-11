@@ -21,6 +21,7 @@ Status: snapshot of 2026-12-11. Subject: `github.com/ente/ente` at commit `21793
 | [SEED-HYPOTHESES.md](SEED-HYPOTHESES.md) | Hypotheses H-01 to H-45 that started the work |
 | [SEED-HYPOTHESES-ADDED.md](SEED-HYPOTHESES-ADDED.md) | Hypotheses H-46 to H-63 found while reading the source |
 | [CROSSWALK.md](CROSSWALK.md) | Generated map from catalog identifiers to plan identifiers |
+| [CORRECTIONS.md](CORRECTIONS.md) | Ledger of every change made since the import, the evidence behind each, and the open clean-up tasks |
 
 ## How the catalog connects to the plan
 
@@ -33,14 +34,21 @@ The catalog's `00-README.md` lists files that this snapshot does not include: th
 ## How to chip in
 
 1. **Challenge a parameter.** Edit its entry in `parameters.yaml`. Keep the identifier. State the evidence label and, for [V], the file and line at the pinned commit.
-2. **Add a parameter.** Append it at the end of `parameters.yaml` with the next free identifier, P-151 onward. Never reuse or renumber an identifier. The YAML header mentions generator scripts that this snapshot does not include; edit the YAML directly.
+2. **Add a parameter.** Append it at the end of `parameters.yaml` with the next free identifier, P-151 onward. Never reuse or renumber an identifier. Edit the YAML directly; the generator scripts of the generating session are not part of this repository.
 3. **Add a failure mode.** Append a row to `03-failure-modes.md`. Score severity, occurrence and detection from 1 to 10 and compute RPN as their product. Name the test that detects it.
 4. **Add a test.** Append it to `04-test-plan.md`. Name the fixture, the oracle and what you observe.
 5. **Add a hypothesis.** Append it to `SEED-HYPOTHESES-ADDED.md` as H-64 onward, with a label and a pointer.
-6. **Reach the plan.** Open a pull request with the change. The plan owner then updates `../manifest/lof.manifest.json` (the `xref` fields), runs `node tools/lof.js check` and `node tools/lof.js render`, and commits the regenerated files.
+6. **Log the change.** Add a row to [CORRECTIONS.md](CORRECTIONS.md) when you change an existing value. Name the file and line you read, the label and the files you edited.
+7. **Reach the plan.** Open a pull request with the change. The plan owner then updates `../manifest/lof.manifest.json` (the `xref` fields), runs `node tools/lof.js check` and `node tools/lof.js render`, and commits the regenerated files.
 
 ## Ground rules
 
 - Label every claim [V], [A], [I] or [U]. A [V] claim cites a file and line that you read.
 - Keep the material public-safe: no personal data, no secrets, no private hostnames.
 - Do not present an unmeasured number as a result.
+
+## Good first tasks
+
+- Reconcile the 19 failure-mode and test links that run one way ([CORRECTIONS.md](CORRECTIONS.md), "Not changed").
+- Add a test, or mark "not testable", for P-007, P-135, P-136 and P-143.
+- Re-score FM-024 and FM-050 after the playback and download baseline (WP-40) produces measurements.

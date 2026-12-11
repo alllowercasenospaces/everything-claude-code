@@ -29,7 +29,7 @@ As of 2026-12-11. Source: `github.com/ente/ente` at `2179381ba0170be7c5bdfb1bdaa
 | CP-06 | TrueNAS pool and datasets | ZFS. Snapshots, scrub, ARC, native encryption, quotas. |
 | CP-07 | Client upload engine | `FileUploader`, `MultiPartUploader`, `UploadLocksDB` (SQLite) [V `mobile/apps/photos/lib/module/upload/service/`]. |
 | CP-08 | Client download manager | 40 MiB ranged chunks, `_combineChunks`, decrypt [V `module/download/manager.dart:15,236,403`]. |
-| CP-09 | Client crypto | libsodium secretstream XChaCha20-Poly1305, 4 MiB chunks, BLAKE2b file hash [V `mobile/apps/photos/plugins/ente_crypto/lib/src/crypto.dart:15-18,809-813`]. |
+| CP-09 | Client crypto | libsodium secretstream XChaCha20-Poly1305, 4 MiB chunks, BLAKE2b file hash [V `mobile/apps/photos/plugins/ente_crypto/lib/src/crypto.dart:15-18,810-814`]. |
 | CP-10 | Replication controller | Copies objects to other buckets. Disabled by default on self-hosted instances [V `docs/docs/self-hosting/administration/object-storage.md`, "Replication"]. |
 | CP-11 | File-copy controller | `CopyObject` for the `/files/copy` endpoint [V `server/pkg/controller/file_copy/file_copy.go:215-222`, `server/cmd/museum/main.go:700`]. |
 | CP-12 | Video preview service | Optional SDR HLS derivative [V `mobile/apps/photos/lib/services/video_preview_service.dart:1218`]. |
@@ -118,12 +118,12 @@ sequenceDiagram
         C->>S: GET Range bytes
         S-->>C: chunk (validated on resume)
     end
-    C->>C: _combineChunks into one file (2x disk)
+    C->>C: _combineChunks into one file (each chunk deleted as it joins)
     C->>C: decrypt (4 MiB + 17 B frames) to second file
     C-->>U: player opens decrypted file (HDR only from this path)
 ```
 
-[V] Chunk size `manager.dart:15`; combine `manager.dart:236,403`. [V] A video enters `VideoCacheManager` (`module/download/file.dart:185-200`). [U] The cache manager's maximum object count, age and byte limit decide whether a 50 GB file survives or evicts neighbors. Spike E0-S3 measures it.
+[V] Chunk size `manager.dart:15`; combine `manager.dart:236,403`. [V] A video enters `VideoCacheManager` (`module/download/file.dart:185-200`). [V] `VideoCacheManager` keeps at most 50 objects for 3 days and sets no byte cap (`core/cache/video_cache_manager.dart:6-8`). [V] After decryption the client copies the file into that cache and deletes the temporary copy (`file.dart:343-350`). [I] Decrypted originals therefore stay on the device after playback, and peak disk use is about 2 x the file size. Spike E0-S3 measures it.
 
 [V] Export through the Rust CLI verifies the decrypted hash against the stored BLAKE2b hash and writes Live Photos as two files (`EVIDENCE.md` section 4).
 
@@ -153,7 +153,7 @@ stateDiagram-v2
     SpaceFreed --> [*]
 ```
 
-[V] The delete queue waits 45 days before it removes objects (`server/pkg/repo/queue.go:21`, `DeleteObjectQueue: 45 * 24 * 60` minutes). [V] The outdated-object queue waits 24 days (`queue.go:23`). [I] A deleted 50 GB video therefore keeps 50 GB in the pool for at least 45 days, and longer while ZFS snapshots reference the blocks. The trash retention period itself is [U] and needs a read of `server/pkg/controller/trash.go`.
+[V] The delete queue waits 45 days before it removes objects (`server/pkg/repo/queue.go:21`, `DeleteObjectQueue: 45 * 24 * 60` minutes). [V] The outdated-object queue waits 24 days (`queue.go:24`). [V] A trashed file waits 30 days before permanent deletion (`server/pkg/repo/trash.go:19,47`); emptying the trash skips that wait (`TrashEmptyQueue` has no delay, `queue.go:26`). [I] A deleted 50 GB video therefore keeps 50 GB in the pool for at least 45 days, about 75 days when the trash expires on its own, and longer while ZFS snapshots reference the blocks.
 
 ## 7. Size-sensitivity table
 
@@ -163,7 +163,7 @@ Each row marks a place where file size, duration, throughput or footprint enters
 |---|---|---|---|---|---|---|
 | SS-01 | Server file-size gate | `server/pkg/controller/file.go:76-91` | encrypted bytes | 10 GiB, or 20 GiB for `internalUser` | 10 GiB = 10,737,418,240 B inclusive (`<=`) | V |
 | SS-02 | Server gate call sites | `file.go:206,320,422,1191` | encrypted bytes | same | same | V |
-| SS-03 | Mobile size gate | `file_uploader.dart:55-56,955-958` | estimated encrypted bytes | 10 or 20 GiB | encrypted size `>` max rejects (max inclusive) | V |
+| SS-03 | Mobile size gate | `file_uploader.dart:55-56,955-959` | estimated encrypted bytes | 10 or 20 GiB | encrypted size `>` max rejects (max inclusive) | V |
 | SS-04 | Web size gate | `upload-service.ts:527-529` | plaintext bytes | 10 or 20 GiB | plaintext `<` 10 GiB (exactly 10 GiB rejected, `>=`) | V |
 | SS-05 | Part count cap | `file.go:82,1126,1205` | encrypted bytes / part size | 10,000 parts | 10,000 x 20 MiB = 209,715,200,000 B = 195.3125 GiB | V |
 | SS-06 | Part length bounds | `server/ente/upload.go:13-15,65-76` | part length | 5 MiB to 5 GiB; object at least 16 MiB | single part up to 5 GiB | V |
@@ -171,7 +171,7 @@ Each row marks a place where file size, duration, throughput or footprint enters
 | SS-08 | Parts at 194 GiB | derived | encrypted bytes | ceil(208,306,758,144 / 20,971,520) = 9,933 | 67 spare parts of 10,000 | I |
 | SS-09 | Encryption overhead | `crypto.dart:15-18,816-831` | chunk count | 17 B per 4 MiB chunk | 194 GiB object holds at most 208,305,069,568 B plaintext (193.9992 GiB) | V |
 | SS-10 | Presigned multipart URL validity | `server/ente/upload.go:25` | transfer duration | 7 d | at sustained rate r, max object = r x 604,800 s; 194 GiB needs at least 2.755 Mbps (208,306,758,144 x 8 / 604,800) | V, I |
-| SS-11 | Single-PUT URL validity | `upload.go:20-23` | content length | 24 h (default) | n/a, multipart is mandatory above 5 GiB | V |
+| SS-11 | Single-PUT URL validity | `upload.go:22-24,28-40` | content length | 24 h (default) | n/a, multipart is mandatory above 5 GiB | V |
 | SS-12 | Temp-object expiry | `object_cleanup.go:222-228` | time | now + 2 x 7 d = 14 d, then abort | uploads older than 14 d lose their multipart state | V |
 | SS-13 | Client lock sweep | `file_uploader.dart:76,127-130` | process restarts | locks older than 4 h released at init | a 50 GB upload at 20 Mbps (5.56 h) outlives the sweep; see H-04 | V, I |
 | SS-14 | Long-upload log threshold | `file_uploader.dart:58,288` | duration | 50 min log only | none; informational | V |
@@ -180,16 +180,16 @@ Each row marks a place where file size, duration, throughput or footprint enters
 | SS-17 | Dio connect timeout | `core/network/network.dart:25-26,73` | latency | 15 s | independent of size | V |
 | SS-18 | Dio send and receive timeout | `network.dart` (only `connectTimeout` set) | part PUT duration | not set | part of 20 MiB at 1 Mbps = 20 x 1,048,576 x 8 / 1e6 = 168 s | I, U |
 | SS-19 | Part PUT retry | `multipart.dart:30,367-373` | failures | 3 attempts, HTTP 520 only | no retry on 5xx other than 520, resets, timeouts | V |
-| SS-20 | Hash pass | `crypto.dart:809-813` | file size | 4 MiB reads, worker isolate | memory flat; time linear [U] | V, U |
+| SS-20 | Hash pass | `crypto.dart:810-814` | file size | 4 MiB reads, worker isolate | memory flat; time linear [U] | V, U |
 | SS-21 | Encryption pass | `crypto.dart:103-114` | file size | 4 MiB reads | memory flat; time linear [U] | V, U |
 | SS-22 | Temp space, upload | `EVIDENCE.md` section 3 | file size | source copy + ciphertext = 2 x | 50 GB needs 100 GB plus iCloud staging | I |
 | SS-23 | Client free-space check | `file_uploader.dart:946-952`; `utils/device_storage_error.dart` | quota only | checks account free storage; grep finds no device free-disk pre-check | storage-full (errno 28, 69) is handled after the write fails, at `file_uploader.dart:302` | V |
 | SS-24 | Download chunk count | `manager.dart:15` | encrypted bytes / 40 MiB | 1,193 at 50 GB; 4,967 at 194 GiB | linear | I |
-| SS-25 | Download disk use | `manager.dart:236,403` | file size | chunks + combined + decrypted | up to 3 x during combine and decrypt [I]; EVIDENCE.md states about 2 x | I, U |
-| SS-26 | Video cache | `module/download/file.dart:185-200` | cache limits | unknown | [U] | U |
+| SS-25 | Download disk use | `manager.dart:407-411`; `decrypt.dart:251`; `file.dart:343-350` | file size | each chunk is deleted as it joins the combined file; the encrypted and decrypted files coexist during decrypt; the decrypted file and its cache copy coexist at the end | peak about 2 x file size, reached twice | V, I |
+| SS-26 | Video cache | `core/cache/video_cache_manager.dart:6-8`; `module/download/file.dart:185-200,343-349` | cache limits | 50 objects, 3 d stale period, no byte cap | cached originals stay on the device; five 50 GB videos hold 250 GB | V, I |
 | SS-27 | SDR derivative auto-generation | `video_preview_service.dart:1218` | size, duration | only below 500 MiB and 60 s or shorter | HDR never plays from derivative | V |
-| SS-28 | Quota check | `server/pkg/controller/usage.go:68-87,200-203` | `size` argument | cache skipped at 100 MB and above; 50 MiB overflow allowance | per-account storage and member limit | V |
-| SS-29 | Pending-upload guard | `server/pkg/controller/upload_url_limits.go:15-17` | upload count | 1,000 pending per hour | counts uploads, not bytes | V |
+| SS-28 | Quota check | `server/pkg/controller/usage.go:68-87,200-203` | `size` argument | cache skipped at 100 MiB and above; 50 MiB overflow allowance | per-account storage and member limit | V |
+| SS-29 | Pending-upload guard | `server/pkg/controller/upload_url_limits.go:17-18` | upload count | 1,000 pending per hour | counts uploads, not bytes | V |
 | SS-30 | Cleanup abort | `object_cleanup.go:317` | time | `AbortMultipartUpload` after expiry | see SS-12 | V |
 | SS-31 | Delete queue delay | `server/pkg/repo/queue.go:21` | time | 45 d | space returns 45 d after deletion at the earliest | V |
 | SS-32 | Replication staging | `server/pkg/controller/replication3.go:268`; `fileutil.EnsureSufficientSpace` | object size | local temp file of object size + 2 GiB | 194 GiB object needs 196 GiB free on museum host `/`; disabled by default | V |
@@ -205,7 +205,7 @@ Each row marks a place where file size, duration, throughput or footprint enters
 | SS-42 | Backup flow (iOS) | `ios/Runner/Info.plist:94-100` | wall-clock | `audio`, `fetch`, `processing`, `remote-notification` modes | 50 GB at 20 Mbps = 20,000 s = 5.56 h of foreground time (50e9 x 8 / 20e6) | V, I |
 | SS-43 | Push wake-up | `server/pkg/controller/push.go:34,59` | n/a | FCM client with Google scope | needs vendor credentials; self-hosted gets none | V, I |
 | SS-44 | Stream generation (manual) | `video_preview_service.dart` | duration | transcodes full file on device | 50 GB source on phone: hours [U] | U |
-| SS-45 | Upload concurrency | `file_uploader.dart:52-53` | count | 4 uploads, 2 videos | two 50 GB uploads share bandwidth and disk | V |
+| SS-45 | Upload concurrency | `file_uploader.dart:53-54` | count | 4 uploads, 2 videos | two 50 GB uploads share bandwidth and disk | V |
 
 ## 8. Derived arithmetic
 
@@ -223,9 +223,9 @@ Transfer time = encrypted bytes x 8 / link rate [I]:
 
 | Link | 50 GB | 194 GiB |
 |---|---|---|
-| 5 Mbps | 80,000 s = 22.2 h | 333,289 s = 92.6 h |
-| 20 Mbps | 20,000 s = 5.56 h | 83,322 s = 23.1 h |
-| 100 Mbps | 4,000 s = 1.11 h | 16,664 s = 4.63 h |
+| 5 Mbps | 80,000 s = 22.2 h | 333,291 s = 92.6 h |
+| 20 Mbps | 20,000 s = 5.56 h | 83,323 s = 23.1 h |
+| 100 Mbps | 4,000 s = 1.11 h | 16,665 s = 4.63 h |
 | 1000 Mbps | 400 s = 0.11 h | 1,666 s = 0.46 h |
 
 These are line-rate floors. Real throughput [U] is lower. Spike E0-S2 measures it.
@@ -236,7 +236,7 @@ These are line-rate floors. Real throughput [U] is lower. Spike E0-S2 measures i
 |---|---|---|
 | DL-01 | [V] `estimateEncryptedSize` adds 17 B per 4 MiB chunk and no 24 B header (`crypto.dart:816-831`). The header travels in file metadata [I]. | EVIDENCE.md section 2 overstates overhead by 24 B. No practical effect. |
 | DL-02 | [V] The iCloud retry runs one second `originFile` call without a timeout and without cancelling the first call (`upload_data.dart:197-203`). | Two concurrent PhotoKit requests are possible. New hypothesis H-46. |
-| DL-03 | [V] The only client-version gate in museum rejects Android clients at or below 0.5.35 outside F-Droid (`server/pkg/api/file.go:350-385`). | H-33 narrows: a fork cannot lock out clients through this gate. Compatibility risk comes from API feature flags (`ServerApiFlag`, `remotestore/controller.go:107-110`). |
+| DL-03 | [V] The only client-version gate in museum rejects Android clients at or below 0.5.35 outside F-Droid (`server/pkg/api/file.go:313-319,349-385`). It answers HTTP 426 and guards only the file-size handler. | H-33 narrows: a fork cannot lock out clients through this gate. Compatibility risk comes from API feature flags (`ServerApiFlag`, `remotestore/controller.go:107-110`). |
 | DL-04 | [V] `releaseAllLocksAcquiredBefore(now - 4 h)` runs at `FileUploader.init` (`file_uploader.dart:127-130`). | A lock older than 4 h dies on the next app start, while the upload may still progress in a background process. New hypothesis H-47. |
 | DL-05 | [V] Web gate uses plaintext `>=`, mobile and server use encrypted `>` and `<=`. | Three gates disagree at the boundary. New hypothesis H-48. |
 | DL-06 | [V] Temp objects expire after 2 x validity = 14 d (`object_cleanup.go:222-228`). | Uploads that stall for more than 14 d lose server-side multipart state, though URLs lapse at 7 d. |

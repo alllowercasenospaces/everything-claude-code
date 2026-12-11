@@ -33,7 +33,7 @@ Three constants enforce the cap [V]:
 | Gate | Location | Behavior |
 |---|---|---|
 | Server | `server/pkg/controller/file.go:76` | `MaxFileSize` is 10 GiB; `:78` `InternalUserMaxFileSize` is 20 GiB; `isFileSizeAllowed` accepts `fileSize <= MaxFileSize` |
-| Mobile | `mobile/apps/photos/lib/module/upload/service/file_uploader.dart:55-56,939,956-958` | Rejects an estimated encrypted size above 10 GiB, or 20 GiB when the `internalUser` flag is set |
+| Mobile | `mobile/apps/photos/lib/module/upload/service/file_uploader.dart:55-56,939,955-959` | Rejects an estimated encrypted size above 10 GiB, or 20 GiB when the `internalUser` flag is set |
 | Web | `web/packages/gallery/services/upload/upload-service.ts:527-529` | Rejects a plaintext size of 10 GiB or more (`>=`) |
 
 The three gates measure different quantities and use different comparison operators, so one client can accept a file that another rejects at the boundary [V].
@@ -71,7 +71,7 @@ A higher limit does not break the upload path, but it exposes behavior that nobo
 3. **Temporary space.** Upload and download each hold about two copies of the file [I]. The client does not check free device storage before it copies [I].
 4. **Commit failures.** A network error during the commit call discards a finished upload and its saved state (`mobile/apps/photos/lib/module/upload/service/multipart.dart:18-27`; `file_uploader.dart:858-866`) [V]. A part PUT retries only on HTTP 520 (`multipart.dart:30,366-374`) [V].
 5. **Server flows that scale with size.** Saving a shared file into another library issues one `CopyObject` call, and AWS S3 caps a copy source at 5 GiB (`server/pkg/controller/file_copy/file_copy.go:216-222`) [V]. Built-in replication needs the object size plus 2 GiB of free disk on the museum host (`server/pkg/controller/replication3.go:268`) [V].
-6. **Lock sweep.** At every process start the client frees upload locks older than 4 hours (`file_uploader.dart:120-131`) [V]. A transfer that outlives the sweep can lose its lock.
+6. **Lock sweep.** At every process start the client frees upload locks older than 4 hours (`file_uploader.dart:118-141`) [V]. A transfer that outlives the sweep can lose its lock.
 
 ## 7. Test report
 

@@ -22,7 +22,7 @@ Each hypothesis names coupled factors (parameter IDs from `parameters.yaml`), th
 | IH-12 | part_put_max_attempts x vpn_topology x http_send_receive_timeout | Only HTTP 520 retries; a reset or a hung socket exits the loop and relies on resume. | V, U | T-031 |
 | IH-13 | per_user_storage_quota x member_storage_limit x file_size_plain | Admission needs usage + size within limit + 50 MiB; both account and member caps apply. | V | T-006 |
 | IH-14 | per_account_abuse_cap x dataset_quota x zfs_snapshot_retention | One accepted 194 GiB object plus 105 d retention strains the pool. | I | T-083, T-094 |
-| IH-15 | video_format x download_disk_multiplier x video_cache_limits | A 50 GB HDR original downloads, combines and decrypts; the cache may evict it. | U | T-060, T-062 |
+| IH-15 | video_format x download_disk_multiplier x video_cache_limits | A 50 GB HDR original downloads, combines, decrypts and is copied into a cache with no byte cap; peak disk use is about 2 x the file size. | V, I | T-060, T-062 |
 | IH-16 | video_format x video_preview_auto_limits | HDR original has no derivative above 500 MiB or 60 s; only the original preserves HDR. | V | T-060, T-063 |
 | IH-17 | asset_edit_state x asset_subtype x file_hash_algorithm | Edited or special assets may upload a different rendition; the dedup hash then differs from the original resource. | U | T-048 |
 | IH-18 | live_photo_pair x export_verification x file_hash_algorithm | Upload zips the pair; export writes two files; the oracle must compare components. | V | T-049 |
@@ -77,7 +77,7 @@ Each case covers a coupling that the system model shows and a 2-way array cannot
 | 3W-03 | VPN flap 600 s x 194 GiB x URL age near 7 d | Flap on day 6 | New URLs issued; upload completes | T-031, T-008 |
 | 3W-04 | Caddy HTTP/2 x Garage x Android | Part PUT through h2 | Stall or signature error documented; h1 path works | T-024 |
 | 3W-05 | 9,933 parts x slow backend Complete x proxy timeout 60 s | Complete takes 90 s | Timeout surfaces; retry commits once | T-022, T-033 |
-| 3W-06 | HDR10 50 GB x iOS Play original x low free storage | Download needs 100 to 150 GB | Clear storage error; no stuck cache | T-060, T-062 |
+| 3W-06 | HDR10 50 GB x iOS Play original x low free storage | Download needs about 100 GB at peak | Clear storage error; no stuck cache | T-060, T-062 |
 | 3W-07 | Live Photo x edited asset x dedup re-import | Edited Live Photo uploaded twice | One asset or two, per documented rule; hashes recorded | T-048, T-049 |
 | 3W-08 | contributor x 194 GiB x member limit just above | Family member uploads near the cap | Admission at limit + 50 MiB; refusal 1 B above | T-006, T-094 |
 | 3W-09 | pool at 85 percent x 194 GiB upload x snapshot active | Upload during scrub | Clean ENOSPC; alert fires | T-083 |
@@ -89,6 +89,6 @@ Each case covers a coupling that the system model shows and a 2-way array cannot
 |---|---|---|---|
 | Smoke | 10 | under 30 min | T-001, T-002, T-005, T-090, T-091, T-092, T-095 (all no-device or capture) plus pairwise rows PW-01, PW-02 and PW-52 on a 1 GiB stand-in file |
 | Gate | 58 pairwise rows plus the gate-tier tests of `04-test-plan.md` | about 2 days on the lab | All rows run on 1 GiB and 10 GiB stand-ins; rows with 50 GB, 100 GiB or 194 GiB and the four 3W-0x cases that need them run on the production target once per release candidate |
-| Soak | 3 scenarios | 72 h each | (a) two 50 GB uploads plus a download plus a scrub; (b) 10,000-part upload through the chosen proxy with 1 percent loss; (c) 30-day idle then resume (T-007) |
+| Soak | 3 scenarios | 72 h each | (a) two 50 GB uploads plus a download plus a scrub; (b) 10,000-part upload through the chosen proxy with 1 percent loss; (c) 13-day and 15-day pause, then resume (T-007) |
 
 Smoke count: 7 tests + 3 pairwise rows = 10, under the 12-case limit.
