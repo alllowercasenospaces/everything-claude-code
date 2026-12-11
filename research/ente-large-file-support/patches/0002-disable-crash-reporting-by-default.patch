@@ -1,0 +1,15 @@
+diff --git a/mobile/apps/photos/lib/core/error-reporting/super_logging.dart b/mobile/apps/photos/lib/core/error-reporting/super_logging.dart
+index dc32db6..97d08f1 100644
+--- a/mobile/apps/photos/lib/core/error-reporting/super_logging.dart
++++ b/mobile/apps/photos/lib/core/error-reporting/super_logging.dart
+@@ -529,7 +529,9 @@ class SuperLogging {
+     if (_preferences.containsKey(keyShouldReportCrashes)) {
+       return _preferences.getBool(keyShouldReportCrashes)!;
+     } else {
+-      return true;
++      // Self-hosted build: never send crash reports to a third party unless
++      // the user explicitly opts in from Settings > Security.
++      return false;
+     }
+   }
+ 
