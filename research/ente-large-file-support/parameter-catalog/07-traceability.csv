@@ -1,0 +1,34 @@
+requirement,parameter_ids,failure_mode_ids,test_ids,work_package_hint,evidence
+R01,P-060 P-064 P-066 P-093,FM-013 FM-014 FM-055,T-020 T-021 T-022 T-023 T-024 T-085,"deployment: Custom App YAML, object-store choice","parameter evidence counts V:2, A:2"
+R02,P-132 P-133 P-136,FM-037 FM-038,T-095,"licence, source offer, branding","parameter evidence counts A:2, U:1"
+R03,P-008 P-068 P-101,FM-013 FM-023 FM-045 FM-053 FM-054,T-020 T-070 T-081 T-084 T-093,crypto unchanged; verify at 194 GiB,"parameter evidence counts V:2, I:1"
+R04,P-088 P-104,FM-023,T-071 T-081,recovery drill; key custody,"parameter evidence counts V:1, A:1"
+R05,P-095 P-101 P-118,FM-023,T-081 T-082 T-090,document server-visible metadata; ZFS encryption,"parameter evidence counts I:2, U:1"
+R06,P-114 P-116 P-117,FM-035 FM-036 FM-051,T-065 T-090,on-device ML; no vendor hosts,"parameter evidence counts V:2, A:1"
+R07,P-061 P-062 P-108 P-113 P-114 P-115 P-116 P-117,FM-014 FM-035 FM-036 FM-051 FM-052,T-025 T-034 T-065 T-090 T-091 T-092,telemetry removal; offline first run,"parameter evidence counts V:4, A:2, I:2"
+R08,P-056 P-057 P-058 P-059 P-060 P-061 P-062 P-063 P-119,FM-004 FM-010 FM-014 FM-015 FM-019 FM-045 FM-046 FM-052,T-024 T-025 T-030 T-031 T-034 T-094,VPN and proxy topology,"parameter evidence counts V:2, A:3, I:3, U:1"
+R09,P-016 P-017 P-018 P-019 P-064 P-094 P-098 P-102 P-138,FM-013 FM-017 FM-018 FM-019 FM-020 FM-040,T-006 T-020 T-021 T-022 T-023 T-082 T-083 T-103,pool sizing and quotas,"parameter evidence counts V:2, A:2, I:3, U:2"
+R10,P-001 P-002 P-003 P-004 P-005 P-006 P-009 P-010 P-011 P-012 P-013 P-014 P-015 P-022 P-023 P-024 P-049 P-050 P-052 P-064 P-070 P-083 P-084 P-091 P-144 P-145,FM-001 FM-002 FM-003 FM-010 FM-013 FM-024 FM-025 FM-026 FM-039 FM-041 FM-042 FM-045 FM-049 FM-050 FM-051,T-001 T-002 T-003 T-004 T-005 T-020 T-021 T-022 T-023 T-040 T-053 T-060 T-061 T-062 T-063 T-065 T-070 T-094 T-096 T-100 T-101 T-102,"size gates, part math, server-advertised cap","parameter evidence counts V:20, A:2, I:2, U:2"
+R11,P-001 P-008 P-009 P-022 P-025 P-028 P-039 P-068 P-111,FM-001 FM-002 FM-003 FM-013 FM-025 FM-026 FM-031 FM-032 FM-041 FM-048 FM-049 FM-050 FM-053 FM-054,T-001 T-004 T-020 T-047 T-048 T-054 T-060 T-061 T-070 T-072 T-084 T-100 T-102,original-resource upload; export oracle,"parameter evidence counts V:6, I:2, U:1"
+R12,P-022 P-026 P-027,FM-025 FM-026 FM-031 FM-032 FM-048,T-048 T-049 T-060 T-061 T-100,Apple media matrix,"parameter evidence counts V:1, I:1, U:1"
+R13,P-031 P-032 P-044 P-045,FM-001 FM-007 FM-008 FM-049,T-041 T-042 T-047 T-100,"iCloud fetch fix, disk pre-check","parameter evidence counts V:3, I:1"
+R14,P-011 P-021 P-032 P-033 P-034 P-035 P-036 P-037 P-038 P-040 P-041 P-042 P-043 P-044 P-046 P-047 P-048 P-056 P-057 P-063 P-072 P-073 P-074 P-075 P-082 P-107 P-109 P-141,FM-001 FM-003 FM-004 FM-005 FM-006 FM-007 FM-008 FM-009 FM-010 FM-011 FM-012 FM-013 FM-014 FM-019 FM-029 FM-030 FM-041 FM-043 FM-046 FM-047 FM-048 FM-049,T-002 T-003 T-007 T-008 T-012 T-020 T-021 T-023 T-030 T-031 T-032 T-033 T-034 T-041 T-042 T-043 T-044 T-045 T-047 T-051 T-100,"resume, lock, retry policy","parameter evidence counts V:16, A:1, I:6, U:5"
+R15,P-148,FM-056,T-104,reconciliation report,parameter evidence counts U:1
+R16,P-039 P-046 P-105 P-148,FM-006 FM-008 FM-032 FM-041 FM-048 FM-056,T-012 T-044 T-047 T-049 T-072 T-104,dedup rules,"parameter evidence counts V:3, U:1"
+R17,P-149,FM-057,T-105,metadata round trip,parameter evidence counts I:1
+R18,P-005 P-029 P-030 P-031 P-033 P-034 P-035 P-036 P-038 P-040 P-050 P-055 P-086 P-126 P-127 P-128 P-134,FM-001 FM-002 FM-007 FM-008 FM-009 FM-024 FM-028 FM-029 FM-030 FM-033 FM-038 FM-039 FM-041 FM-045,T-004 T-040 T-041 T-043 T-044 T-045 T-046 T-047 T-050 T-062 T-086,"iOS build, background, free space","parameter evidence counts V:6, A:3, I:3, U:5"
+R19,P-037 P-087 P-115 P-123 P-125 P-129 P-130 P-135,FM-009 FM-025 FM-034 FM-035 FM-039,T-051 T-061 T-086 T-092 T-096,GrapheneOS build and channel,"parameter evidence counts V:2, A:2, I:2, U:2"
+R20,P-006 P-012 P-053 P-054 P-067 P-131,FM-002 FM-003 FM-013 FM-027,T-004 T-020 T-052 T-053,desktop and CLI paths,"parameter evidence counts V:4, A:1, U:1"
+R21,P-024 P-051 P-052,FM-025 FM-026 FM-050 FM-051,T-060 T-062 T-063 T-065,playback path for HDR,"parameter evidence counts V:2, U:1"
+R22,P-018 P-020 P-069 P-119 P-120 P-121,FM-016 FM-018 FM-019 FM-044 FM-045,T-006 T-009 T-064 T-083 T-093 T-094,"quota, roles, share links","parameter evidence counts V:4, A:1, U:1"
+R23,P-150,FM-058,T-106,device attribution record,parameter evidence counts V:1
+R24,P-071 P-076 P-077 P-078 P-097 P-110 P-141,FM-009 FM-020 FM-021 FM-022 FM-049,T-011 T-043 T-044 T-062 T-072 T-081 T-082 T-084 T-100,deletion semantics and retention,"parameter evidence counts V:4, I:3"
+R25,P-016 P-071 P-098 P-110 P-112,FM-020 FM-021 FM-022 FM-040 FM-049 FM-054,T-011 T-062 T-072 T-081 T-082 T-083 T-084 T-100,storage migration runbook,"parameter evidence counts A:2, I:2, U:1"
+R26,P-049 P-069 P-110 P-111,FM-016 FM-021 FM-022 FM-024 FM-031 FM-032 FM-049 FM-050 FM-053,T-009 T-011 T-054 T-062 T-072 T-081 T-084 T-100,export and exit path,"parameter evidence counts V:2, A:1, I:1"
+R27,P-079 P-080 P-081 P-090 P-092 P-096 P-097 P-101 P-103 P-104 P-110,FM-017 FM-020 FM-021 FM-022 FM-023 FM-047 FM-049 FM-055,T-010 T-011 T-032 T-062 T-071 T-072 T-080 T-081 T-082 T-084 T-085 T-100,backup and DR runbook,"parameter evidence counts V:3, A:1, I:4, U:3"
+R28,P-089 P-100 P-102 P-121 P-137 P-138,FM-005 FM-009 FM-013 FM-017 FM-019 FM-020 FM-040 FM-045,T-023 T-082 T-083 T-087 T-094 T-103,metrics and alerts,"parameter evidence counts I:4, U:2"
+R29,P-065 P-076 P-083 P-085 P-086 P-090 P-093 P-099 P-108 P-122 P-123 P-124 P-125 P-126 P-139 P-140 P-142 P-143 P-146 P-147,FM-013 FM-014 FM-020 FM-021 FM-022 FM-023 FM-033 FM-034 FM-039 FM-040 FM-045 FM-049 FM-052 FM-055,T-011 T-020 T-024 T-025 T-040 T-050 T-080 T-081 T-082 T-085 T-086 T-094 T-096,fork maintenance and upgrades,"parameter evidence counts V:6, A:2, I:5, U:7"
+R30,n/a,n/a,n/a,none (album import),unaffected by the file-size work: Apple Photos album and shared-album membership import is independent of per-file size; deferred to a separate effort (Q-08 in 11-open-questions.md)
+R31,P-027 P-028 P-149,FM-031 FM-057,T-048 T-105,metadata and edits,"parameter evidence counts I:1, U:2"
+R32,P-106,FM-053,T-070,"crypto documentation; hybrid PQ key wrapping exists (ML-KEM-768 + X25519), audit status unknown [U]",parameter evidence counts V:1
+R33,P-026 P-032 P-104 P-109 P-111,FM-001 FM-007 FM-008 FM-009 FM-022 FM-023 FM-025 FM-026 FM-031 FM-032 FM-045 FM-048 FM-049 FM-050 FM-053,T-041 T-042 T-049 T-054 T-060 T-071 T-072 T-081 T-093 T-100 T-102,acceptance run,"parameter evidence counts V:3, A:1, I:1"

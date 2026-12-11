@@ -6,7 +6,8 @@
  *
  *   node tools/lof.js check       validate integrity and coverage; exit 1 on errors
  *   node tools/lof.js selftest    prove that each validator rule can fail
- *   node tools/lof.js render      write MATRIX.md, xkcl/lists/*.csv, xkcl/registration.json
+ *   node tools/lof.js render      write MATRIX.md, parameter-catalog/CROSSWALK.md,
+ *                                 xkcl/lists/*.csv, xkcl/registration.json
  *                                 and xkcl/ente-large-file-support.xkcl.html
  *
  * The manifest is the single source of truth. Every table, matrix and list is derived.
@@ -207,6 +208,36 @@ function check(m) {
     for (const x of rk.wps) if (!wpIds.has(x)) err(`${rk.id}: unknown work package ${x}`);
   }
 
+  // Spike names from the evidence pack and the catalog resolve to work packages.
+  uniq('spike', m.spikes || []);
+  for (const s of m.spikes || []) {
+    if (!/^E0-S\d+$/.test(s.id)) err(`${s.id}: spike id must look like E0-S1`);
+    if (!s.wps.length) err(`${s.id}: no work package`);
+    for (const x of s.wps) if (!wpIds.has(x)) err(`${s.id}: unknown work package ${x}`);
+  }
+
+  // Crosswalk to the parameter catalog: every catalog identifier maps to exactly one plan identifier.
+  if (m.meta.catalog) {
+    const kinds = [['risks', m.risks, 'CR', 2], ['questions', m.questions, 'CQ', 2], ['adrs', m.decisions, 'ADR', 4]];
+    for (const [key, list, prefix, width] of kinds) {
+      const re = new RegExp(`^${prefix}-\\d{${width}}$`);
+      const seen = new Set();
+      for (const o of list) {
+        for (const x of o.xref || []) {
+          if (!re.test(x)) err(`${o.id}: catalog reference ${x} must look like ${prefix}-${'n'.repeat(width)}`);
+          else if (seen.has(x)) err(`${o.id}: catalog reference ${x} is already mapped`);
+          seen.add(x);
+        }
+      }
+      const total = m.meta.catalog[key];
+      for (let n = 1; n <= total; n++) {
+        const id = `${prefix}-${String(n).padStart(width, '0')}`;
+        if (!seen.has(id)) err(`catalog ${key}: ${id} is not mapped to a plan identifier`);
+      }
+      for (const x of seen) if (re.test(x) && Number(x.split('-')[1]) > total) err(`catalog ${key}: ${x} exceeds the declared count of ${total}`);
+    }
+  }
+
   for (const d of m.derived) {
     if (!reqIds.has(d.parent)) err(`${d.id}: unknown parent ${d.parent}`);
     if (!d.gates.length) err(`${d.id}: no gate`);
@@ -257,6 +288,8 @@ function selftest() {
   expect('baseline requirement without an audit', (m) => { for (const w of m.wps) if (w.t === 'audit') w.req = w.req.filter((r) => r !== 'R30'); }, 'R30');
   expect('duplicate id', (m) => { m.wps[2].id = m.wps[1].id; }, 'duplicate work package');
   expect('option score out of range', (m) => { m.options[0].scores.r10 = 0; }, 'option A');
+  expect('catalog risk left unmapped', (m) => { for (const r of m.risks) r.xref = (r.xref || []).filter((x) => x !== 'CR-01'); }, 'CR-01');
+  expect('spike names an unknown work package', (m) => { m.spikes[0].wps.push('WP-997'); }, 'unknown work package WP-997');
   const failed = cases.filter((c) => !c.ok);
   console.log(`baseline manifest: ${baseline.errors.length} errors`);
   for (const c of cases) console.log(`${c.ok ? 'PASS' : 'FAIL'}  ${c.name}`);
@@ -367,17 +400,65 @@ function renderMarkdown(m, sched, v) {
   out.push('');
   out.push('## 8. Risks');
   out.push('');
-  out.push(mdTable(['ID', 'Risk', 'Category', 'L', 'I', 'D', 'Score', 'Band', 'RPN', 'Gate', 'Mitigating packages', 'Label'], [...m.risks].sort((a, b) => v.riskScore(b) - v.riskScore(a) || b.d - a.d).map((r) => [
-    r.id, r.title, r.cat, r.l, r.i, r.d, v.riskScore(r), v.band(v.riskScore(r)), r.l * r.i * r.d, r.gate, r.wps.join(' ') || '-', r.ev,
+  out.push(mdTable(['ID', 'Risk', 'Category', 'L', 'I', 'D', 'Score', 'Band', 'RPN', 'Gate', 'Mitigating packages', 'Label', 'Catalog'], [...m.risks].sort((a, b) => v.riskScore(b) - v.riskScore(a) || b.d - a.d).map((r) => [
+    r.id, r.title, r.cat, r.l, r.i, r.d, v.riskScore(r), v.band(v.riskScore(r)), r.l * r.i * r.d, r.gate, r.wps.join(' ') || '-', r.ev, (r.xref || []).join(' ') || '-',
   ])));
   out.push('');
   out.push('Score = likelihood x impact (1-25). RPN = likelihood x impact x detectability difficulty (1-125). Bands: High 15 or more, Medium 8-14, Low 7 or less.');
   out.push('');
   out.push('## 9. Decisions and open questions');
   out.push('');
-  out.push(mdTable(['ID', 'Decision', 'Status', 'Decide by', 'Options', 'Driver'], m.decisions.map((d) => [d.id, d.title, d.status, d.by, d.options, d.driver])));
+  out.push(mdTable(['ID', 'Decision', 'Status', 'Decide by', 'Options', 'Driver', 'Catalog'], m.decisions.map((d) => [d.id, d.title, d.status, d.by, d.options, d.driver, (d.xref || []).join(' ') || '-'])));
   out.push('');
-  out.push(mdTable(['ID', 'Question for the owner', 'Default', 'Needed by'], m.questions.map((q) => [q.id, q.text, q.default, q.by])));
+  out.push(mdTable(['ID', 'Question for the owner', 'Default', 'Needed by', 'Catalog'], m.questions.map((q) => [q.id, q.text, q.default, q.by, (q.xref || []).join(' ') || '-'])));
+  out.push('');
+  return out.join('\n');
+}
+
+/* ---------- catalog crosswalk ---------- */
+
+function renderCrosswalk(m, v) {
+  const out = [];
+  const cat = m.meta.catalog;
+  const num = (x) => Number(x.split('-')[1]);
+  const pairs = (list) => list.flatMap((o) => (o.xref || []).map((x) => ({ x, o }))).sort((a, b) => num(a.x) - num(b.x));
+  const wpTitle = new Map(m.wps.map((w) => [w.id, w.title]));
+  out.push('# Catalog crosswalk');
+  out.push('');
+  out.push('Generated from `manifest/lof.manifest.json` by `node tools/lof.js render`. Do not edit by hand.');
+  out.push('');
+  out.push('The parameter catalog in this directory and the delivery plan in `../MATRIX.md` both number their risks `RK-nn` and their questions `Q-nn`. The plan keeps its own numbers. This file maps each catalog identifier to the plan identifier that carries it. Plan text writes the catalog identifiers as `CR-nn` (risk), `CQ-nn` (question) and `ADR-nnnn` (decision).');
+  out.push('');
+  out.push(`## Risks (${cat.risks})`);
+  out.push('');
+  out.push(mdTable(['Catalog', 'Plan alias', 'Plan', 'Plan risk', 'Band'], pairs(m.risks).map(({ x, o }) => [
+    `RK-${x.slice(3)}`, x, o.id, o.title, v.band(v.riskScore(o)),
+  ])));
+  out.push('');
+  out.push(`## Questions for the owner (${cat.questions})`);
+  out.push('');
+  out.push(mdTable(['Catalog', 'Plan alias', 'Plan', 'Plan question', 'Needed by'], pairs(m.questions).map(({ x, o }) => [
+    `Q-${x.slice(3)}`, x, o.id, o.text, o.by,
+  ])));
+  out.push('');
+  out.push(`Catalog questions Q-${cat.questions + 1} to Q-${cat.questions + cat.maintainer_questions} ask the maintainers, not the owner. They have no plan entry; the upstream discussion draft in \`../rfc/\` carries them.`);
+  out.push('');
+  out.push(`## Decisions (${cat.adrs})`);
+  out.push('');
+  out.push(mdTable(['Catalog', 'Plan', 'Plan decision', 'Status'], pairs(m.decisions).map(({ x, o }) => [x, o.id, o.title, o.status])));
+  out.push('');
+  out.push('## Spike names');
+  out.push('');
+  out.push('The catalog and the first evidence pack call the epoch 0 spikes E0-S1 to E0-S7. The plan splits them into work packages.');
+  out.push('');
+  out.push(mdTable(['Spike', 'Subject', 'Work packages'], (m.spikes || []).map((s) => [s.id, s.name, s.wps.map((w) => `${w} ${wpTitle.get(w)}`).join('; ')])));
+  out.push('');
+  out.push('## Known differences');
+  out.push('');
+  out.push('- The catalog README tallies evidence labels as 70 verified, 22 agent-reported, 29 inferred and 29 unverified. `parameters.yaml` holds 71, 21, 29 and 29. The plan quotes the YAML counts.');
+  out.push('- Hypothesis H-53 warns that a build keeping the production default endpoint sends parts through the vendor upload proxy. The proxy applies only while the effective endpoint equals the production endpoint, and a saved endpoint setting overrides the build default. See `../EVIDENCE.md` section 3, item 9.');
+  out.push('- `parameters.yaml` says Python scripts under `fixtures/tools/` generate it. Those scripts are not part of this snapshot. Edit the YAML directly, append new parameters at the end and never reuse an identifier.');
+  out.push('- `00-README.md` lists catalog files that this snapshot omits: the threat model, the fixtures, the risk-register CSV, the competitor watch, the governance file, the upstream draft, the glossary, the completeness audit and ADRs 0004, 0005, 0007 and 0009. The plan carries their substance through the tables above and through `../EVIDENCE.md`. The outcomes of hypotheses H-01 to H-45 sat in the omitted audit, so `SEED-HYPOTHESES.md` lists those hypotheses without outcomes.');
   out.push('');
   return out.join('\n');
 }
@@ -419,14 +500,14 @@ function listFiles(m, sched, v) {
   files['gates.csv'] = csv(['gate', 'epoch', 'name', 'criterion', 'metric', 'threshold', 'method', 'finish_day'], m.gates.flatMap((g) => g.criteria.map((c) => ({
     gate: g.id, epoch: g.e, name: g.name, criterion: `${g.id}.${c.id}`, metric: c.metric, threshold: c.threshold, method: c.method, finish_day: fmt(sched.gateEf.get(g.id)),
   }))));
-  files['risks.csv'] = csv(['id', 'title', 'cat', 'l', 'i', 'd', 'score', 'rpn', 'band', 'gate', 'owner', 'wps', 'mit', 'ev'], m.risks.map((r) => ({
-    ...r, score: v.riskScore(r), rpn: r.l * r.i * r.d, band: v.band(v.riskScore(r)),
+  files['risks.csv'] = csv(['id', 'title', 'cat', 'l', 'i', 'd', 'score', 'rpn', 'band', 'gate', 'owner', 'wps', 'mit', 'ev', 'catalog'], m.risks.map((r) => ({
+    ...r, score: v.riskScore(r), rpn: r.l * r.i * r.d, band: v.band(v.riskScore(r)), catalog: (r.xref || []).join(' '),
   })));
   files['options.csv'] = csv(['id', 'name', 'role', ...Object.keys(m.meta.option_weights), 'weighted_pct', 'knockout'], m.options.map((o) => ({
     ...o, ...o.scores, weighted_pct: v.optionScore(o),
   })));
-  files['decisions.csv'] = csv(['id', 'title', 'status', 'by', 'options', 'driver'], m.decisions);
-  files['open-questions.csv'] = csv(['id', 'text', 'default', 'by'], m.questions);
+  files['decisions.csv'] = csv(['id', 'title', 'status', 'by', 'options', 'driver', 'catalog'], m.decisions.map((d) => ({ ...d, catalog: (d.xref || []).join(' ') })));
+  files['open-questions.csv'] = csv(['id', 'text', 'default', 'by', 'catalog'], m.questions.map((q) => ({ ...q, catalog: (q.xref || []).join(' ') })));
   files['repos.csv'] = csv(['id', 'name', 'url', 'role', 'license', 'verified'], m.repos);
   files['competitors.csv'] = csv(['id', 'name', 'verdict', 'why', 'ev'], m.competitors);
   files['crosscheck-epoch-loe.csv'] = csv(['line', ...m.epochs.map((e) => e.id)], m.loes.map((l) => {
@@ -627,13 +708,15 @@ function render() {
   if (result.errors.length) { console.error(result.errors.join('\n')); process.exit(1); }
   const v = views(m, result.sched);
   fs.writeFileSync(path.join(PACK, 'MATRIX.md'), `${renderMarkdown(m, result.sched, v).trimEnd()}\n`);
+  fs.mkdirSync(path.join(PACK, 'parameter-catalog'), { recursive: true });
+  fs.writeFileSync(path.join(PACK, 'parameter-catalog', 'CROSSWALK.md'), `${renderCrosswalk(m, v).trimEnd()}\n`);
   const listDir = path.join(PACK, 'xkcl', 'lists');
   fs.mkdirSync(listDir, { recursive: true });
   const files = listFiles(m, result.sched, v);
   for (const [name, body] of Object.entries(files)) fs.writeFileSync(path.join(listDir, name), body);
   fs.writeFileSync(path.join(PACK, 'xkcl', 'registration.json'), `${JSON.stringify(registration(m, files), null, 2)}\n`);
   fs.writeFileSync(path.join(PACK, 'xkcl', 'ente-large-file-support.xkcl.html'), renderHtml(m, result.sched, v));
-  console.log(`rendered: MATRIX.md, ${Object.keys(files).length} csv files, registration.json, xkcl page`);
+  console.log(`rendered: MATRIX.md, CROSSWALK.md, ${Object.keys(files).length} csv files, registration.json, xkcl page`);
 }
 
 function main() {
@@ -651,4 +734,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { load, check, schedule, views, renderMarkdown, listFiles, registration };
+module.exports = { load, check, schedule, views, renderMarkdown, renderCrosswalk, listFiles, registration };

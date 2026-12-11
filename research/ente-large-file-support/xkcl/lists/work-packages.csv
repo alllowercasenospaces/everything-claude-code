@@ -18,7 +18,7 @@ WP-100,E0,L11,doc,agent,0.5,0,0.5,,R10,false,false,Upstream discussion draft,"Di
 WP-110,E0,L12,spike,both,2,0,2,,R10,false,true,Stingle and c2FmZQ contingency spike,"15 GB upload, resume and Live Photo findings on a custom server. Runs only if G0 triggers a pivot."
 WP-111,E0,L12,doc,agent,1,0,1,,R03;R10,false,false,Re-verify unreachable competitor sources,Updated competitor table with sources that the research agents could not reach.
 WP-04,E1,L1,build,agent,0.5,0,0.5,,R10,false,false,"Server limit patch, tests and image digest",Patched museum image pinned by digest; unit tests green.
-WP-05,E1,L1,build,both,2,3.25,5.25,WP-01,R01;R05;R08;R09,false,false,TrueNAS deployment as a Custom App,"Museum, Postgres and S3 backend on TrueNAS; datasets; TLS with a private CA; split DNS."
+WP-05,E1,L1,build,both,2,3.25,5.25,WP-01,R01;R05;R08;R09,false,false,TrueNAS deployment as a Custom App,"Museum, Postgres and S3 backend on TrueNAS; datasets; TLS by public certificate or private CA (Q-18); split DNS; account storage limit raised."
 WP-12,E1,L2,build,both,1,3.25,4.25,WP-10,R07;R10;R18,false,false,Patched iOS build on a test device,App with own bundle ID and App Group; limit and telemetry patches.
 WP-21,E1,L3,build,both,1.5,3.25,4.75,WP-20,R19;R29,false,false,Signed Android APK and distribution channel,APK signed with an owner-held key; self-hosted F-Droid repository or Obtainium configuration.
 WP-31,E1,L4,build,agent,1,0,1,,R10;R20,false,false,Web and desktop patch and packages,Desktop packages for macOS and Linux with the raised limit.
@@ -30,8 +30,9 @@ WP-82,E1,L9,doc,agent,0.5,3.25,3.75,,R18;R19,false,false,Platform terms review,"
 WP-83,E1,L9,doc,agent,0.5,3.25,3.75,,R29,false,false,Governance for the fork,"Contributing guide, definitions of ready and done, security policy, ADR process, RACI."
 WP-101,E1,L11,doc,owner,0.25,3.25,3.5,WP-100,R10,false,false,Maintainer outreach,Owner posts the discussion; response tracking.
 WP-06,E2,L1,test,both,2,5.25,7.25,WP-05;WP-32,R10;R14;R28,false,false,"Server soak: concurrent 50 GB uploads, disk full, restarts",Soak report with limits and failure behavior.
-WP-13,E2,L2,test,owner,3,5.25,8.25,WP-12;WP-05,R13;R14;R18,false,false,iCloud-optimized 50 GB ingest test and guards,"Measured iCloud download, temporary-space and resume behavior; pre-flight checks."
-WP-14,E2,L2,build,both,2,8.25,10.25,WP-13,R14;R18,false,false,Upload robustness fixes,"Locked-device, Low Power Mode, keep-awake and free-space handling; optional single-pass hash."
+WP-08,E2,L1,test,agent,1,5.25,6.25,WP-05,R10;R22,false,false,Shared-file copy at size,"Result of the copy call for 3 GiB, 6 GiB and 50 GB sources on the chosen S3 backend; part-wise copy patch if it fails."
+WP-13,E2,L2,test,owner,3,5.25,8.25,WP-12;WP-05,R13;R14;R18,false,false,iCloud-optimized 50 GB ingest test and guards,"Measured iCloud download, temporary-space and resume behavior; 4-hour lock-sweep test on a throttled uplink; pre-flight checks."
+WP-14,E2,L2,build,both,2,8.25,10.25,WP-13,R14;R18,false,false,Upload robustness fixes,"Locked-device, Low Power Mode, keep-awake and free-space handling; lock renewal for transfers over 4 hours; object check before discarding upload state; backoff on resets and 5xx; optional single-pass hash."
 WP-22,E2,L3,test,owner,1.5,5.25,6.75,WP-21;WP-05,R10;R14;R19,false,false,Android 50 GB upload with resume,Result report and fixes.
 WP-33,E2,L4,build,both,3,5.25,8.25,WP-31;WP-05,R13;R20,false,false,Bulk import path for a 12 TB library,Mac and Linux watch-folder import of exported originals; throughput and dedup results.
 WP-52,E2,L6,test,both,1,5.25,6.25,WP-05;WP-51,R07;R08,false,false,"Offline LAN test, 24 hours","Internet blocked at the gateway; login, upload, browse, search, play and export pass."
@@ -51,7 +52,7 @@ WP-42,E3,L5,decision,agent,0.5,5.25,5.75,,R11;R21,false,false,HDR derivative dec
 WP-43,E3,L5,build,agent,2,7.25,9.25,WP-15,R10;R14,false,false,Resumable download with disk preflight,Download resumes after interruption; partial files cleaned up.
 WP-44,E3,L5,test,owner,2,7.25,9.25,WP-12;WP-34,R12;R33,false,false,Live Photo and Apple media-type matrix,"Round-trip results for HEIC, ProRAW, Live Photo, ProRes, slow motion and time-lapse."
 WP-53,E4,L6,build,both,1,5.25,6.25,WP-51,R07,false,false,Continuous egress monitoring,Gateway DNS-log alerts on vendor hosts.
-WP-65,E4,L7,test,owner,2,9.25,11.25,WP-64;WP-92;WP-15;WP-44,R03;R04;R07;R22;R27;R33,false,false,Final R33 acceptance,Real 50 GB+ iCloud HDR video; interruption; HDR playback; hash; Live Photo; second-account denial; offline LAN; fresh-install recovery.
+WP-65,E4,L7,test,owner,2,9.25,11.25,WP-64;WP-92;WP-15;WP-44,R03;R04;R07;R22;R27;R33,false,false,Final R33 acceptance,"Real 50 GB+ iCloud HDR video; interruption; HDR playback; hash; Live Photo; second-account denial; offline LAN; fresh-install recovery; inventory reconciliation of the pilot library (counts, hashes, metadata)."
 WP-66,E4,L7,test,both,5,6.75,11.75,WP-90;WP-05,R09;R28,false,false,Five-day soak,"Nightly uploads of 10 GiB or more, scrub, restore and alerts."
 WP-73,E4,L8,drill,agent,0.5,5.25,5.75,WP-71,R29,false,false,Rebase drill,Patch queue rebased onto the newest upstream tag in one hour with tests green.
 WP-92,E4,L10,build,both,3,5.25,8.25,WP-05,R04;R27,false,false,Backup and disaster recovery,ZFS snapshots and encrypted offsite replication; Postgres base backup and WAL; configuration and key custody.

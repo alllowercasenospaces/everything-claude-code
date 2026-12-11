@@ -17,7 +17,7 @@ G1,E1,First round trip,G1.C8,Deployment topology on TrueNAS,Museum and the S3 en
 G1,E1,First round trip,G1.C9,Android build without Google services,"APK builds from source, signs with the owner-held key, installs on GrapheneOS and logs in",WP-21,5.25
 G1,E1,First round trip,G1.C10,Source availability and build provenance,Patched source is published to network users; an SBOM accompanies each artifact,WP-71,5.25
 G2,E2,iOS acceptance,G2.C1,Real 50 GB+ HDR video that exists only in iCloud on an Optimized-Storage iPhone,Uploads to the TrueNAS server and appears in the timeline with a thumbnail,"WP-13, WP-64",10.25
-G2,E2,iOS acceptance,G2.C2,"Interruptions: app kill, 5 minutes of airplane mode, server restart, VPN reconnect",Each survived; upload completes without data loss,"WP-13, WP-63",10.25
+G2,E2,iOS acceptance,G2.C2,"Interruptions: app kill, 5 minutes of airplane mode, server restart, VPN reconnect, process restart after 4 hours of upload on a throttled uplink",Each survived; upload completes without data loss,"WP-13, WP-63",10.25
 G2,E2,iOS acceptance,G2.C3,Hash of the exported file,Equals SHA-256 of the unmodified original exported from Photos on a Mac,WP-64,10.25
 G2,E2,iOS acceptance,G2.C4,Temporary space and foreground time,Measured and documented for 50 GB,"WP-13, WP-14",10.25
 G2,E2,iOS acceptance,G2.C5,Fault-injection matrix,At least 90% of cases pass; no case loses data,WP-63,10.25
@@ -34,3 +34,4 @@ G4,E4,Operate and recover,G4.C3,24-hour offline LAN run,"Login, upload, browse, 
 G4,E4,Operate and recover,G4.C4,Upstream rebase drill,Patch queue rebased onto the newest upstream tag within 1 hour; tests green,WP-73,11.75
 G4,E4,Operate and recover,G4.C5,Storage-migration drill,Bucket moved; clients continue; sampled hashes equal,WP-94,11.75
 G4,E4,Operate and recover,G4.C6,Five-day soak,No unexplained alert; scrub and restore succeed,WP-66,11.75
+G4,E4,Operate and recover,G4.C7,Shared-file copy at size,A contributor saves a shared 6 GiB video and a shared 50 GB video into a private library; the copies hash equal to the source,WP-08,11.75

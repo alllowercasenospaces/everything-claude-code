@@ -1,12 +1,20 @@
-id,text,default,by
-Q-01,"Do you have a Mac with Xcode and an Apple Developer Program membership, or will you get them?",Obtain both; needed by WP-10.,G0
-Q-02,"Do you accept overnight foreground uploads (charging, Wi-Fi, screen on) for 50 GB+ videos?",Yes.,G2
-Q-03,How long may a 50 GB video take to start playing from the server?,"Download first, then play; streaming only as a stretch.",G3
-Q-04,Where do encrypted offsite backups go?,A second site on ZFS replication.,G4
-Q-05,"How many devices, and which models and OS versions, must run the build?","Five or fewer, current iOS.",G0
-Q-06,Is a Pixel or other GrapheneOS device available for tests?,"Emulator first, device at G1.",G1
-Q-07,"Which TrueNAS version, pool layout and free capacity will host the rig?",Report before WP-01.,G0
-Q-08,May the internalUser stopgap run on a test server now?,"Yes, on the test server only.",G0
-Q-09,What name and branding should the fork carry?,A neutral name without Ente marks.,G1
-Q-10,"Who posts the upstream discussion, and under which identity?",The owner.,G1
-Q-11,Is 194 GiB a sufficient per-file maximum?,Yes; the largest known video is far smaller.,G0
+id,text,default,by,catalog
+Q-01,"Do you have a Mac with Xcode and an Apple Developer Program membership, or will you get them?",Obtain both; needed by WP-10.,G0,CQ-02
+Q-02,"Do you accept overnight foreground uploads (charging, Wi-Fi, screen on) for 50 GB+ videos?",Yes.,G2,CQ-04
+Q-03,How long may a 50 GB video take to start playing from the server?,"Download first, then play; streaming only as a stretch.",G3,
+Q-04,Where do encrypted offsite backups go?,A second site on ZFS replication.,G4,
+Q-05,"How many devices, and which models and OS versions, must run the build?","Five or fewer, current iOS.",G0,
+Q-06,Is a Pixel or other GrapheneOS device available for tests?,"Emulator first, device at G1.",G1,
+Q-07,"Which TrueNAS version, pool layout and free capacity will host the rig?",Report before WP-01.,G0,CQ-06
+Q-08,May the internalUser stopgap run on a test server now?,"Yes, on the test server only.",G0,CQ-13
+Q-09,What name and branding should the fork carry?,A neutral name without Ente marks.,G1,CQ-14
+Q-10,"Who posts the upstream discussion, and under which identity?",The owner.,G1,
+Q-11,Is 194 GiB a sufficient per-file maximum?,Yes; the largest known video is far smaller.,G0,CQ-01
+Q-12,Does the household need on-device search and face grouping on day one?,No; machine learning stays off until the LAN model mirror (WP-51) is ready.,G1,CQ-03
+Q-13,What budget and calendar bound the effort?,"Two weeks of agent effort, funded gate by gate.",G0,CQ-05
+Q-14,"Is one client package per upload grant enough for device attribution (R23), or must each file carry a device label?",Enough for now; a device label is a follow-up design.,G2,CQ-07
+Q-15,Is import of Apple Photos albums and shared-album membership (R30) in scope?,Deferred; the work is independent of file size.,G2,CQ-08
+Q-16,Which display and device judge HDR for R33?,The iPhone's own display plus one HDR monitor.,G3,CQ-09
+Q-17,"Can you supply a real 50 GB+ HDR iCloud video for acceptance, and a Mac for the fallback route?",Synthetic files until G1; your real video at G2.,G2,CQ-10
+Q-18,Which TLS trust model covers LAN and VPN clients?,A public certificate by DNS challenge if you own a domain; otherwise a private CA on every device.,G0,CQ-11
+Q-19,"Who holds the recovery key, and where is the offsite copy?",Two holders; one copy offsite.,G4,CQ-12

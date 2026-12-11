@@ -1,6 +1,6 @@
 # Ente large-file support: problem definition and engineering plan
 
-Status: draft 0.1. As of 2026-12-11. Pinned subject: `github.com/ente/ente` at commit `2179381ba0170be7c5bdfb1bdaaa52e33f492f7b`.
+Status: draft 0.2. As of 2026-12-11. Pinned subject: `github.com/ente/ente` at commit `2179381ba0170be7c5bdfb1bdaaa52e33f492f7b`.
 
 ## Problem
 
@@ -14,9 +14,11 @@ This directory scopes the problem so that contributors can split the work and ch
 |---|---|
 | See what is verified and what is not | [EVIDENCE.md](EVIDENCE.md) |
 | See the 33 requirements the work must satisfy | [CRITERIA.md](CRITERIA.md) |
+| Read the plan as tables: epochs, lines of effort, packages, gates, risks | [MATRIX.md](MATRIX.md) |
 | Try the smallest change | [patches/](patches/) |
 | Pick up a work package | [manifest/](manifest/) (single source of truth) |
 | Add or challenge a parameter, failure mode or test | [parameter-catalog/](parameter-catalog/) |
+| Translate a catalog identifier into a plan identifier | [parameter-catalog/CROSSWALK.md](parameter-catalog/CROSSWALK.md) |
 | Propose the change upstream | [rfc/](rfc/) |
 | Register the effort in XKCL | [xkcl/](xkcl/) |
 
@@ -29,4 +31,4 @@ Every factual claim carries one label: [V] verified by reading source, [A] agent
 - State claims with units, a label and a source. Do not present an unmeasured number as fact.
 - Keep this material public-safe: no personal data, no secrets, no private hostnames.
 - Follow upstream's `CONTRIBUTING.md`: discuss behavior changes before sending code, and report the tests you ran.
-- Cite work by ID: requirements `R01`-`R33`, epochs `E0`-`E4`, lines of effort `L1`-`L12`, work packages `WP-nn`, gates `G0`-`G4`, risks `RK-nn`, tests `T-nnn`, parameters `P-nnn`.
+- Cite work by ID: requirements `R01`-`R33`, epochs `E0`-`E5`, lines of effort `L1`-`L12`, work packages `WP-nn`, gates `G0`-`G4`, risks `RK-nn`, owner questions `Q-nn`, decisions `ADR-nnn`, tests `T-nnn`, parameters `P-nnn`. The catalog numbers its own risks `RK-nn` and questions `Q-nn`; the plan writes those as `CR-nn` and `CQ-nn`.

@@ -57,9 +57,27 @@ As of 2026-12-11. Subject: Ente Photos, repository `github.com/ente/ente` at com
 
 [V] Live Photos upload as a zipped image-plus-video pair on iOS.
 
-[V] Ente's FAQ (`docs/docs/photos/faq/backup-and-sync.md`) tells users that videos may not upload in the background, that Backup mode needs power, Wi-Fi, the open app and an awake screen, and that swiping the app away stops uploads. [I] The iOS "short backup" wake-up arrives by silent push through Ente's Firebase project, so a self-hosted build probably receives none. `server/pkg/controller/push.go` needs Firebase credentials. [U] Spike E0-S4 tests foreground-only operation.
+[V] Ente's FAQ (`docs/docs/photos/faq/backup-and-sync.md`) tells users that videos may not upload in the background, that Backup mode needs power, Wi-Fi, the open app and an awake screen, and that swiping the app away stops uploads. [I] The iOS "short backup" wake-up arrives by silent push through Ente's Firebase project, so a self-hosted build probably receives none. `server/pkg/controller/push.go` needs Firebase credentials. [U] WP-11 and WP-13 test foreground-only operation (criteria G0.C5 and G2.C2).
 
 [A] Upstream bug #14455 (404 `NoSuchUpload` retry loop on a 2.7 GB upload) is fixed by PR #15249, merged 2026-12-07. [A] Issue #14579: old clients receive the HTTP 410 above.
+
+[V] More behaviors surfaced while parameterizing the problem (WP-02, WP-06, WP-08, WP-13, WP-14), each read at the pinned commit. Items 4 to 11 carry the catalog hypotheses H-49, H-50, H-53, H-57, H-58, H-60 and H-61 (`parameter-catalog/SEED-HYPOTHESES-ADDED.md`):
+
+1. **Shared-file copy uses one `CopyObject` call.** `POST /files/copy` (`server/cmd/museum/main.go:700`, `server/pkg/api/file.go:94-104`) calls `copyS3Object` (`server/pkg/controller/file_copy/file_copy.go:216-222`), which issues a single `CopyObject`. Both mobile (`collection_files_gateway.dart:76`) and web (`web/packages/new/photos/services/collection.ts:661`) call it when a user saves another user's shared file into a private collection. AWS S3 rejects a `CopyObject` whose source exceeds 5 GiB; [U] other backends differ, so WP-08 tests the chosen one (risk RK-24).
+2. **The upload-lock sweep frees locks older than 4 hours.** `FileUploader.init` (`file_uploader.dart:120-131`) runs at every process start and calls `releaseAllLocksAcquiredBefore(now - 4 h)`, where `kSafeBufferForLockExpiry` is set at `file_uploader.dart:78`. Before commit, the uploader checks `isLocked` and throws `LockFreedError` if the lock is gone (`:723-729`). [I] A transfer longer than 4 hours that spans a process start can lose its lock; resume state survives in SQLite (risk RK-25, tested in WP-13).
+3. **Temporary server objects expire after twice the URL validity.** `AddTempObject` (`server/pkg/controller/object_cleanup.go:221-228`) sets expiry to 2 times the presigned-request validity. Multipart URLs stay valid for 7 days (`server/ente/upload.go:25`), so an uncommitted multipart upload is cleaned up after 14 days.
+4. **A network error during the commit call discards a finished upload.** `shouldDiscardMultipartUpload` (`multipart.dart:18-27`) returns true for any `DioException` raised while committing. The handler at `file_uploader.dart:858-866` then deletes the multipart tracking row and the encrypted temporary file. [I] The next attempt re-encrypts the file and re-uploads every part, so one lost commit request restarts a 50 GB transfer from zero (risk RK-29; WP-63 injects the fault; WP-14 and ADR-010 add an object check before the discard).
+5. **A part PUT retries only on HTTP 520.** `MultiPartUploader` makes up to three attempts when the status is 520 and rethrows every other `DioException` at once (`multipart.dart:30`, `:366-374`). [I] A reset, a timeout or another 5xx from a self-hosted S3 backend ends the attempt. Before the commit step the saved state survives, so the next upload attempt resumes from SQLite.
+6. **Built-in replication stages each object on the museum host.** `ReplicationController3` calls `EnsureSufficientSpace(ob.Size)` (`server/pkg/controller/replication3.go:268`; `server/pkg/utils/file/file.go:41-63`). The check needs the object size plus 2 GiB free on the root filesystem, and the controller then downloads the whole object to temporary storage and uploads it to each replica. [U] Whether a self-hosted configuration enables replication (risk RK-05; WP-02 audits it, WP-06 soak-tests it).
+7. **The quota gate adds the new file to current usage.** `canUploadFile` (`server/pkg/controller/usage.go:198-232`) rejects an upload when usage plus file size exceeds the subscription limit plus 50 MiB, and it applies a second limit per family member. [I] A 50 GB upload needs quota headroom first; section 5 names the no-limit command.
+8. **The server measures the stored object.** At file creation `getUploadedObjectForCollection` reads the real size with `HeadObject`, making up to three attempts with waits of 500 ms and 1 s (`server/pkg/controller/file.go:905-945`). `isFileSizeAllowed` then checks that measured size (`:204-206`). The upload-URL step checks the declared content length as well (`:422`).
+9. **A self-hosted endpoint bypasses the upload proxy.** `_shouldUseCFUploadProxy` requires `endpointConfig.isProduction` (`multipart.dart:89-93`). That property is true only when the effective endpoint equals the default production endpoint; a saved endpoint setting wins over the build-time default (`mobile/apps/photos/lib/core/network/endpoint_config.dart:8-24`). A client pointed at a self-hosted museum therefore sends every part straight to its presigned URL. The catalog's H-53 warns about a build that keeps the production default; that case matters only while the client still talks to the production endpoint.
+10. **The only client-version gate rejects Android clients at or below 0.5.35 outside F-Droid** (`server/pkg/api/file.go:350-385`). A fork keeps its version number above that line.
+11. **Each upload grant records the client package, not a device.** `Client` rides on the temporary-object record (`server/pkg/controller/file.go:400,451,1157`); no field names the device that uploaded a file. [I] Requirement R23 needs a design decision.
+
+[U] No server table lists skipped, failed or oversized source assets; a search of `server/migrations` found none (H-62). Failure reasons live in the client interface, so reconciling a migration against iCloud (R15) needs a client-side export.
+
+[I] A search of the mobile upload code and native iOS and Android sources finds no check of free device storage before the copy to temporary space. RK-09 and WP-14 cover the pre-flight check.
 
 ## 4. Download, playback and export facts
 
@@ -77,7 +95,7 @@ As of 2026-12-11. Subject: Ente Photos, repository `github.com/ente/ente` at com
 
 ## 5. Stopgap without a fork: the `internalUser` flag
 
-[V, read not run] An administrator sends `POST /admin/user/update-flag` (`server/cmd/museum/main.go:1074`, handler `server/pkg/api/admin.go:410`) with key `internalUser` and value `"true"`. Stock clients and the stock server then allow 20 GiB. The flag also switches on other internal and debug features. Storage quota is separate (`ente admin update-subscription --no-limit True`). [U] Spike E0-S2 executes it.
+[V, read not run] An administrator sends `POST /admin/user/update-flag` (`server/cmd/museum/main.go:1074`, handler `server/pkg/api/admin.go:410`) with key `internalUser` and value `"true"`. Stock clients and the stock server then allow 20 GiB. The flag also switches on other internal and debug features. Storage quota is separate (`ente admin update-subscription --no-limit True`). [U] WP-03 executes it (criterion G0.C2).
 
 ## 6. Telemetry and vendor-hosted endpoints in the mobile client
 
@@ -100,7 +118,7 @@ As of 2026-12-11. Subject: Ente Photos, repository `github.com/ente/ente` at com
 
 [V] The Runner target carries entitlements `aps-environment`, associated domains for Ente hosts, App Groups `group.io.ente.frame.{EnteMemoryWidget,ShareExtension,NotificationServiceExtension}` and `com.apple.developer.kernel.increased-memory-limit`. The bundle ID is `io.ente.frame`. The project also contains BGTask identifiers, a `GoogleService-Info.plist`, a share extension, widgets and a notification-service extension. The build uses Flutter 3.47.8, Rust (`cargo codegen frb`) and `--dart-define=endpoint=...`.
 
-[I] A self-built iOS app needs its own bundle ID, its own App Groups, its own signing identity and an Apple Developer Program membership. It cannot reuse Ente's team ID. [U] Spike E0-S5 proves the build, signing and install path, including how long a provisioning profile stays valid.
+[I] A self-built iOS app needs its own bundle ID, its own App Groups, its own signing identity and an Apple Developer Program membership. It cannot reuse Ente's team ID. [U] WP-10 proves the build, signing and install path, including how long a provisioning profile stays valid (criterion G0.C4).
 
 [V] Android uses flavors `independent`, `playstore` and `fdroid`. The Google Services plugin applies only when `google-services.json` exists (`mobile/apps/photos/android/app/build.gradle`).
 
@@ -139,22 +157,34 @@ As of 2026-12-11. Subject: Ente Photos, repository `github.com/ente/ente` at com
 
 [U] The research agents could not reach immich.app, stingle.org, ente.com help pages, Syncthing and Seafile documentation, F-Droid, Reddit, Hacker News or Discord. Re-check those sources before closing Option E.
 
-## 11. Unknowns, each tied to a spike
+## 11. Unknowns, each tied to work packages
 
-| ID | Unknown | Spike |
-|---|---|---|
-| U-01 | Does the stock iOS app, pointed at a self-hosted server with the `internalUser` flag, upload 15 to 20 GiB? | E0-S2 |
-| U-02 | How does a 50 GB upload behave from an Optimized-Storage iPhone (iCloud download, temporary space, resume)? | E0-S3 |
-| U-03 | Does iOS play and download originals of 3 GB or more? Android fails at 3.24 GB and above. | E0-S3 |
-| U-04 | Does "Play original" preserve HDR (HLG, HDR10, Dolby Vision) on iOS? | E0-S3 |
-| U-05 | How does each TrueNAS S3 backend behave at 9,900 or more parts and with seven-day presigned URLs? | E0-S1 |
-| U-06 | Which server flows scale with object size (replication, copy, cleanup, deletion)? | E0-S6 |
-| U-07 | Can a self-hosted iOS build finish a 50 GB upload without silent-push wake-ups? | E0-S4 |
-| U-08 | Can the owner build, sign and install the iOS app, and renew it? | E0-S5 |
-| U-09 | Does the desktop app handle 50 GB (native ffmpeg, memory)? | E0-S3 |
-| U-10 | Does the build run on GrapheneOS without Play Services? | E0-S7 |
-| U-11 | Does fresh-install recovery with the recovery key work on the patched build? | E2 |
-| U-12 | Which obligations do the AGPL, the Ente trademarks and Apple and Google terms impose on a fork? | LOE-9 |
+Each unknown has an owner package and a gate criterion that closes it. The delivery plan (`manifest/lof.manifest.json`, rendered in `MATRIX.md`) is the source of truth for both.
+
+| ID | Unknown | Packages | Criteria |
+|---|---|---|---|
+| U-01 | Does the stock iOS app, pointed at a self-hosted server with the `internalUser` flag, upload 15 to 20 GiB? | WP-03, WP-11 | G0.C2 |
+| U-02 | How does a 50 GB upload behave from an Optimized-Storage iPhone (iCloud download, temporary space, resume)? | WP-11, WP-13 | G0.C5, G2.C1 |
+| U-03 | Does iOS play and download originals of 3 GB or more? Android fails at 3.24 GB and above. | WP-40, WP-15 | G0.C6, G3.C2 |
+| U-04 | Does "Play original" preserve HDR (HLG, HDR10, Dolby Vision) on iOS? | WP-40, WP-15 | G0.C6, G3.C1 |
+| U-05 | How does each TrueNAS S3 backend behave at 9,900 or more parts and with seven-day presigned URLs? | WP-01 | G0.C1 |
+| U-06 | Which server flows scale with object size (replication, copy, cleanup, deletion)? | WP-02 | G0.C3 |
+| U-07 | Can a self-hosted iOS build finish a 50 GB upload without silent-push wake-ups? | WP-11, WP-13 | G0.C5, G2.C2 |
+| U-08 | Can the owner build, sign and install the iOS app, and renew it? | WP-10 | G0.C4 |
+| U-09 | Does the desktop app handle 50 GB (native ffmpeg, memory)? | WP-30, WP-32 | G1.C1, G1.C6 |
+| U-10 | Does the build run on GrapheneOS without Play Services? | WP-20, WP-21 | G1.C9 |
+| U-11 | Does fresh-install recovery with the recovery key work on the patched build? | WP-65, WP-92 | G4.C1 |
+| U-12 | Which obligations do the AGPL, the Ente trademarks and Apple and Google terms impose on a fork? | WP-80, WP-81, WP-82 | G1.C10 |
+
+## 12a. Cryptography facts
+
+[V] File content uses the libsodium secretstream (XChaCha20-Poly1305) in 4 MiB chunks (`web/packages/base/crypto/types.ts:6` `streamEncryptionChunkSize`; `web/packages/base/crypto/libsodium.ts`; `rust/crates/core/src/crypto/stream.rs`). [I] An encrypted object of 194 GiB holds exactly 49,664 chunks.
+
+[V] Password-derived keys use Argon2id (`rust/crates/core/src/crypto/argon.rs`, `mobile/apps/photos/plugins/ente_crypto/lib/src/crypto.dart`, `web/packages/base/crypto/libsodium.ts`).
+
+[V] Key wrapping has a hybrid post-quantum path. `server/pkg/utils/crypto/pq.go` seals with HPKE using ML-KEM-768 with X25519, HKDF-SHA256 and ChaCha20-Poly1305. It covers collection keys, recovery keys, file-link secrets, session tokens and account-deletion and legacy-kit challenges. The server stores classical and post-quantum copies of shared keys (`server/pkg/controller/collections/pq_share_test.go`). The desktop changelog `desktop/changes/post-quantum-sharing.md` reads "Added post-quantum encryption to sharing and other flows." [U] Which clients wrap by default, and whether anyone has audited this code, remain open (WP-84, R32).
+
+[V] An earlier draft of this pack said Ente has no post-quantum protection. That was wrong at the pinned commit; the three files above show otherwise.
 
 ## 12. How to re-verify
 
@@ -166,6 +196,7 @@ git grep -n -E "kMaxFileSize|_checkIfWithinStorageLimit" -- mobile/apps/photos/l
 git grep -n -E "maxFileSize|tooLarge" -- web/packages/gallery/services/upload
 git grep -n -E "maxMultipartPartCount|multipartPartSize|multipartChunksPerPart"
 git grep -n -E "sentry-reporter|models\.ente\.com|release-info" -- mobile
+git grep -n -E "MLKEM768X25519|streamEncryptionChunkSize" -- server web
 ```
 
 Apply and test the patches:

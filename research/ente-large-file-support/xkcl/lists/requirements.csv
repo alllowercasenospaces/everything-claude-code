@@ -30,5 +30,5 @@ R28,"Portability, recovery and longevity",Operations,hard,guard,L10,unknown,"Das
 R29,"Portability, recovery and longevity",Maintenance,hard,guard,L8,unknown,The fork must rebase cleanly and ship security updates.
 R30,Preferred,Existing album membership,preferred,baseline,L7,unknown,Audit stock import of Apple albums.
 R31,Preferred,Apple Photos parity,preferred,baseline,L7,unknown,"Audit favorites, hidden, edits and people."
-R32,Preferred,Cryptographic longevity,preferred,guard,L6,partial,libsodium primitives; no post-quantum protection.
+R32,Preferred,Cryptographic longevity,preferred,guard,L6,partial,"libsodium primitives for content; hybrid ML-KEM-768 and X25519 wraps sharing, recovery and session keys; audit status unknown."
 R33,Selection proof,Acceptance,proof,direct,L7,gap,Five demonstrations; assembled at G4.

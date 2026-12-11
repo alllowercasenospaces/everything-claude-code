@@ -171,13 +171,13 @@
     {
       "list": "STRATEGY: WORK PACKAGES",
       "file": "work-packages.csv",
-      "rows": 64,
+      "rows": 65,
       "note": "Packages with dependencies and schedule."
     },
     {
       "list": "STRATEGY: GATES",
       "file": "gates.csv",
-      "rows": 35,
+      "rows": 36,
       "note": "One row per gate criterion."
     },
     {
@@ -189,19 +189,19 @@
     {
       "list": "RISKS",
       "file": "risks.csv",
-      "rows": 23,
+      "rows": 33,
       "note": "Likelihood, impact, detectability, mitigation, gate."
     },
     {
       "list": "DECISIONS",
       "file": "decisions.csv",
-      "rows": 7,
+      "rows": 10,
       "note": "Decision records with decide-by gate."
     },
     {
       "list": "OPEN QUESTIONS",
       "file": "open-questions.csv",
-      "rows": 11,
+      "rows": 19,
       "note": "Owner decisions with defaults."
     },
     {

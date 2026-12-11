@@ -1,8 +1,11 @@
-id,title,status,by,options,driver
-ADR-001,"Limit approach: constants first, configurable limit second",proposed,G1,A then C,Fastest proof now; least divergence later.
-ADR-002,Fork model: patch queue on upstream tags,proposed,G0,Patch queue versus long-lived branch,Rebase in one hour (G4 C4).
-ADR-003,iOS distribution: paid account with ad hoc or TestFlight,open,G0,"Free profile, paid ad hoc, TestFlight, alternative marketplace",WP-10 renewal findings; Q-01.
-ADR-004,S3 backend for TrueNAS,open,G0,"Garage, RustFS, SeaweedFS, Silo",WP-01 matrix.
-ADR-005,Playback: download-then-play baseline; ranged streaming as stretch,proposed,G3,"Baseline, ranged proxy, HDR HLS derivative",Q-03; WP-15 results.
-ADR-006,"Telemetry: off by default, hosts mirrored or blocked",proposed,G1,"Patch only, patch plus DNS sinkhole",Zero vendor connections (G1 C4).
-ADR-007,"Upstream: discussion first, pull request after agreement",accepted,G0,"Discussion, direct pull request, silent fork",Ente CONTRIBUTING.md.
+id,title,status,by,options,driver,catalog
+ADR-001,"Limit approach: constants first, configurable limit second",proposed,G1,A then C; C serves one cap to every client through the feature-flag response,Fastest proof now; least divergence later; one source of truth ends the three-gate mismatch (RK-28).,ADR-0002
+ADR-002,Fork model: patch queue on upstream tags,proposed,G0,Patch queue versus long-lived branch,Rebase in one hour (G4 C4).,ADR-0001
+ADR-003,iOS distribution: paid account with ad hoc or TestFlight,open,G0,"Free profile, paid ad hoc, TestFlight, alternative marketplace",WP-10 renewal findings; Q-01.,ADR-0005
+ADR-004,S3 backend for TrueNAS,open,G0,"Garage, RustFS, SeaweedFS, Silo",WP-01 matrix.,ADR-0004
+ADR-005,Playback: download-then-play baseline; ranged streaming as stretch,proposed,G3,"Baseline, ranged proxy, HDR HLS derivative",Q-03; WP-15 results.,ADR-0007
+ADR-006,"Telemetry: off by default, hosts mirrored or blocked",proposed,G1,"Patch only, patch plus DNS sinkhole",Zero vendor connections (G1 C4).,ADR-0009
+ADR-007,"Upstream: discussion first, pull request after agreement",proposed,G0,"Discussion, direct pull request, silent fork",Ente CONTRIBUTING.md.,
+ADR-008,Part size and file-size ceiling,proposed,G0,"20 MiB parts and 194 GiB; adaptive parts of 64 MiB above 100 GiB (625 GiB); more than 10,000 parts is impossible on S3-class stores",Q-11; R10 wording; per-part retry cost.,ADR-0003
+ADR-009,Background transfer policy for large uploads,proposed,G2,Foreground only with keep-awake guidance; household push relay; Mac desktop ingest for bulk,WP-11 and WP-13 measurements; Q-02; no silent push on a self-hosted build.,ADR-0006
+ADR-010,"Retry, resume and commit rules",proposed,G2,Backoff on resets and 5xx plus an object check before discard; lock heartbeat instead of the 4 h sweep; leave as is,"RK-25, RK-29; small patches that merge upstream.",ADR-0008

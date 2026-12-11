@@ -18,7 +18,7 @@ Generated from `manifest/lof.manifest.json` by `tools/lof.js render`. As of 2026
 
 | Line of effort | E0 Spikes and baselines · day 0-3.25 | E1 Minimal fork and first round trip · day 3.25-5.25 | E2 iOS acceptance and failure handling · day 5.25-10.25 | E3 Playback, download and export at scale · day 5.25-9.25 | E4 Operate, recover and sustain · day 5.25-11.75 | E5 Upstream convergence · rolling |
 |---|---|---|---|---|---|---|
-| L1 Server and object store | WP-01 WP-02 WP-03 | WP-04 WP-05 | WP-06 | - | - | WP-07 |
+| L1 Server and object store | WP-01 WP-02 WP-03 | WP-04 WP-05 | WP-06 WP-08 | - | - | WP-07 |
 | L2 iOS client | WP-10 WP-11 | WP-12 | WP-13 WP-14 | WP-15 | WP-16 | - |
 | L3 Android and GrapheneOS client | WP-20 | WP-21 | WP-22 | WP-23 | - | - |
 | L4 Desktop, web and CLI | WP-30 | WP-31 WP-32 | WP-33 | WP-34 | - | - |
@@ -67,6 +67,7 @@ Generated from `manifest/lof.manifest.json` by `tools/lof.js render`. As of 2026
 | WP-83 | E1 | L9 | doc | agent | 0.5 | 3.25 | 3.75 | - | R29 | Governance for the fork |
 | WP-101 | E1 | L11 | doc | owner | 0.25 | 3.25 | 3.5 | WP-100 | R10 | Maintainer outreach |
 | WP-06 | E2 | L1 | test | both | 2 | 5.25 | 7.25 | WP-05 WP-32 | R10 R14 R28 | Server soak: concurrent 50 GB uploads, disk full, restarts |
+| WP-08 | E2 | L1 | test | agent | 1 | 5.25 | 6.25 | WP-05 | R10 R22 | Shared-file copy at size |
 | WP-13 | E2 | L2 | test | owner | 3 | 5.25 | 8.25 | WP-12 WP-05 | R13 R14 R18 | iCloud-optimized 50 GB ingest test and guards |
 | WP-14 | E2 | L2 | build | both | 2 | 8.25 | 10.25 | WP-13 | R14 R18 | Upload robustness fixes |
 | WP-22 | E2 | L3 | test | owner | 1.5 | 5.25 | 6.75 | WP-21 WP-05 | R10 R14 R19 | Android 50 GB upload with resume |
@@ -101,7 +102,7 @@ Generated from `manifest/lof.manifest.json` by `tools/lof.js render`. As of 2026
 | WP-104 | E5 | L11 | doc | agent | 0.5 | 0 | 0.5 | - | R29 | Track upstream releases and advisories |
 | WP-113 | E5 | L12 | doc | agent | 0.5 | 0 | 0.5 | - | R10 | Competitor re-check cadence |
 
-Lead split (excluding conditional packages): agent 30, owner 10, both 23.
+Lead split (excluding conditional packages): agent 31, owner 10, both 23.
 
 ## 4. Requirement by gate
 
@@ -118,7 +119,7 @@ Lead split (excluding conditional packages): agent 30, owner 10, both 23.
 | R07 | Offline operation | guard | partial | L6 | R | V | - | - | V | WP-20 WP-50 WP-12 WP-51 WP-52 WP-53 WP-65 |
 | R08 | Remote access | guard | unknown | L1 | R | V | - | - | - | WP-05 WP-52 |
 | R09 | Library scale | guard | unknown | L10 | R | - | - | - | V | WP-01 WP-05 WP-91 WP-66 |
-| R10 | Individual file size | direct | gap | L1 | V | V | V | V | - | WP-01 WP-02 WP-03 WP-11 WP-30 WP-40 WP-60 WP-61 WP-100 WP-111 WP-04 WP-12 WP-31 WP-32 WP-62 WP-101 WP-06 WP-22 WP-112 WP-15 WP-23 WP-43 WP-103 WP-07 WP-102 WP-113 |
+| R10 | Individual file size | direct | gap | L1 | V | V | V | V | - | WP-01 WP-02 WP-03 WP-11 WP-30 WP-40 WP-60 WP-61 WP-100 WP-111 WP-04 WP-12 WP-31 WP-32 WP-62 WP-101 WP-06 WP-08 WP-22 WP-112 WP-15 WP-23 WP-43 WP-103 WP-07 WP-102 WP-113 |
 | R11 | Original fidelity | direct | unknown | L5 | R | V | - | V | - | WP-40 WP-60 WP-32 WP-15 WP-34 WP-42 |
 | R12 | Apple media types | direct | unknown | L5 | R | - | - | V | - | WP-15 WP-34 WP-44 |
 | R13 | iCloud ingest | direct | unknown | L2 | R | - | V | - | - | WP-13 WP-33 |
@@ -130,7 +131,7 @@ Lead split (excluding conditional packages): agent 30, owner 10, both 23.
 | R19 | GrapheneOS | guard | unknown | L3 | R | V | - | - | - | WP-20 WP-21 WP-82 WP-22 |
 | R20 | macOS and Linux | guard | unknown | L4 | R | V | - | - | - | WP-30 WP-31 WP-33 |
 | R21 | Gallery | direct | unknown | L5 | R | - | R | V | - | WP-15 WP-23 WP-42 |
-| R22 | Family access | guard | unknown | L7 | R | - | - | - | V | WP-65 |
+| R22 | Family access | guard | unknown | L7 | R | - | - | - | V | WP-08 WP-65 |
 | R23 | Device attribution | baseline | unknown | L7 | R | - | R | - | - | (audit only) |
 | R24 | Deletion semantics | baseline | unknown | L7 | R | - | R | - | - | (audit only) |
 | R25 | Storage migration | guard | unknown | L10 | R | - | - | - | V | WP-01 WP-02 WP-93 WP-94 |
@@ -196,7 +197,7 @@ Decision: Pass proves the iOS half of R33. Fail triggers a root-cause review and
 | Criterion | Metric | Pass threshold | Method |
 |---|---|---|---|
 | G2.C1 | Real 50 GB+ HDR video that exists only in iCloud on an Optimized-Storage iPhone | Uploads to the TrueNAS server and appears in the timeline with a thumbnail | WP-13, WP-64 |
-| G2.C2 | Interruptions: app kill, 5 minutes of airplane mode, server restart, VPN reconnect | Each survived; upload completes without data loss | WP-13, WP-63 |
+| G2.C2 | Interruptions: app kill, 5 minutes of airplane mode, server restart, VPN reconnect, process restart after 4 hours of upload on a throttled uplink | Each survived; upload completes without data loss | WP-13, WP-63 |
 | G2.C3 | Hash of the exported file | Equals SHA-256 of the unmodified original exported from Photos on a Mac | WP-64 |
 | G2.C4 | Temporary space and foreground time | Measured and documented for 50 GB | WP-13, WP-14 |
 | G2.C5 | Fault-injection matrix | At least 90% of cases pass; no case loses data | WP-63 |
@@ -227,6 +228,7 @@ Decision: Pass completes R33 and declares the build operational. Fail blocks ret
 | G4.C4 | Upstream rebase drill | Patch queue rebased onto the newest upstream tag within 1 hour; tests green | WP-73 |
 | G4.C5 | Storage-migration drill | Bucket moved; clients continue; sampled hashes equal | WP-94 |
 | G4.C6 | Five-day soak | No unexplained alert; scrub and restore succeed | WP-66 |
+| G4.C7 | Shared-file copy at size | A contributor saves a shared 6 GiB video and a shared 50 GB video into a private library; the copies hash equal to the source | WP-08 |
 
 ## 7. Options
 
@@ -243,56 +245,77 @@ Weights: Satisfies R10 30, Time to first proof 15, Low maintenance 15, Privacy a
 
 ## 8. Risks
 
-| ID | Risk | Category | L | I | D | Score | Band | RPN | Gate | Mitigating packages | Label |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| RK-02 | Foreground-only upload forces babysitting for 50 GB transfers | client | 4 | 4 | 2 | 16 | High | 32 | G2 | WP-11 WP-14 WP-16 WP-33 | A |
-| RK-13 | Ente fails other hard criteria regardless of file size (R13, R22, R23, R24) | product | 3 | 5 | 3 | 15 | High | 45 | G0 | WP-67 WP-68 WP-110 WP-112 | U |
-| RK-01 | iOS build cannot be signed, installed or renewed | distribution | 3 | 5 | 2 | 15 | High | 30 | G0 | WP-10 WP-12 WP-82 | I |
-| RK-03 | Playback or download fails above 3 GB on iOS, as reported on Android | client | 3 | 5 | 2 | 15 | High | 30 | G3 | WP-40 WP-15 WP-23 WP-41 WP-43 | I |
-| RK-05 | A server flow breaks above 5 GiB (copy, replication or cleanup) | server | 3 | 4 | 4 | 12 | Medium | 48 | G0 | WP-02 WP-06 | U |
-| RK-06 | TrueNAS S3 backend fails at 10,000 parts or behind HTTP/2 | platform | 3 | 4 | 3 | 12 | Medium | 36 | G0 | WP-01 WP-05 | A |
-| RK-07 | Fork maintenance outpaces the owner (API removals, version gates) | sustainment | 4 | 3 | 3 | 12 | Medium | 36 | G4 | WP-70 WP-71 WP-73 WP-102 WP-104 | I |
-| RK-10 | iCloud download of a 50 GB original restarts after interruption | client | 3 | 4 | 3 | 12 | Medium | 36 | G2 | WP-13 WP-33 | U |
-| RK-09 | Phone runs out of temporary space (about 2x the file size) | client | 4 | 3 | 1 | 12 | Medium | 12 | G2 | WP-13 WP-14 | I |
-| RK-12 | Data loss through DR gaps (database and objects mismatch, lost recovery key) | operations | 2 | 5 | 4 | 10 | Medium | 40 | G4 | WP-92 WP-93 WP-65 | I |
-| RK-20 | Single-owner knowledge loss | sustainment | 3 | 3 | 3 | 9 | Medium | 27 | G4 | WP-83 WP-93 | I |
-| RK-23 | Dolby Vision, ProRes or spatial video fail in client players | media | 3 | 3 | 3 | 9 | Medium | 27 | G3 | WP-44 WP-60 | U |
-| RK-11 | Vendor egress persists (models, updates, maps, crash reports) | privacy | 3 | 3 | 2 | 9 | Medium | 18 | G1 | WP-50 WP-51 WP-52 WP-53 | V |
-| RK-15 | Provisioning-profile expiry locks family devices out | distribution | 3 | 3 | 2 | 9 | Medium | 18 | G2 | WP-10 WP-16 | I |
-| RK-18 | Schedule or token budget overruns | programme | 3 | 3 | 2 | 9 | Medium | 18 | G0 | - | I |
-| RK-04 | HDR lost because playback uses the SDR derivative | media | 2 | 4 | 3 | 8 | Medium | 24 | G3 | WP-15 WP-42 | I |
-| RK-14 | AGPL, trademark or platform terms block distribution to family devices | legal | 2 | 3 | 3 | 6 | Low | 18 | G1 | WP-80 WP-81 WP-82 | I |
-| RK-21 | Pool capacity and scrub time at 20 TB; snapshots retain deleted objects | platform | 2 | 3 | 3 | 6 | Low | 18 | G4 | WP-91 WP-92 | I |
-| RK-22 | GrapheneOS builds cannot be verified or arrive late | distribution | 2 | 3 | 3 | 6 | Low | 18 | G1 | WP-20 WP-21 | I |
-| RK-16 | Raised limit lets one account exhaust the pool | security | 2 | 3 | 2 | 6 | Low | 12 | G2 | WP-06 WP-90 WP-91 | I |
-| RK-08 | Upstream declines the change | upstream | 3 | 2 | 1 | 6 | Low | 6 | G4 | WP-100 WP-101 WP-102 WP-103 | A |
-| RK-17 | Large fixtures and real HDR media cost disk and time | test | 3 | 2 | 1 | 6 | Low | 6 | G0 | WP-60 | I |
-| RK-19 | Protocol limit at large sizes is unknown (secretstream counters, memory) | crypto | 1 | 5 | 4 | 5 | Low | 20 | G1 | WP-32 WP-62 | U |
+| ID | Risk | Category | L | I | D | Score | Band | RPN | Gate | Mitigating packages | Label | Catalog |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| RK-02 | Foreground-only upload forces babysitting for 50 GB transfers | client | 4 | 4 | 2 | 16 | High | 32 | G2 | WP-11 WP-14 WP-16 WP-33 | A | CR-01 |
+| RK-13 | Ente fails other hard criteria regardless of file size (R13, R22, R23, R24) | product | 3 | 5 | 3 | 15 | High | 45 | G0 | WP-67 WP-68 WP-110 WP-112 | U | - |
+| RK-01 | iOS build cannot be signed, installed or renewed | distribution | 3 | 5 | 2 | 15 | High | 30 | G0 | WP-10 WP-12 WP-82 | I | CR-16 |
+| RK-03 | Playback or download fails above 3 GB on iOS, as reported on Android | client | 3 | 5 | 2 | 15 | High | 30 | G3 | WP-40 WP-15 WP-23 WP-41 WP-43 | I | CR-04 |
+| RK-05 | A server flow breaks above 5 GiB (copy, replication or cleanup) | server | 3 | 4 | 4 | 12 | Medium | 48 | G0 | WP-02 WP-06 | U | - |
+| RK-06 | TrueNAS S3 backend fails at 10,000 parts or behind HTTP/2 | platform | 3 | 4 | 3 | 12 | Medium | 36 | G0 | WP-01 WP-05 | A | CR-07 CR-08 |
+| RK-07 | Fork maintenance outpaces the owner (API removals, version gates) | sustainment | 4 | 3 | 3 | 12 | Medium | 36 | G4 | WP-70 WP-71 WP-73 WP-102 WP-104 | I | CR-14 |
+| RK-10 | iCloud download of a 50 GB original restarts after interruption | client | 3 | 4 | 3 | 12 | Medium | 36 | G2 | WP-13 WP-33 | U | CR-02 |
+| RK-25 | The upload-lock sweep frees locks older than 4 hours, so a long transfer can lose its lock before commit | client | 3 | 4 | 3 | 12 | Medium | 36 | G2 | WP-13 WP-14 | V | CR-23 |
+| RK-29 | A network error during the commit call discards a finished upload, so a 50 GB transfer restarts from zero | client | 3 | 4 | 3 | 12 | Medium | 36 | G2 | WP-13 WP-14 WP-63 | V | CR-24 |
+| RK-30 | Download or playback needs 2 to 3 times the file size in free space on the viewing device | media | 4 | 3 | 3 | 12 | Medium | 36 | G3 | WP-40 WP-15 WP-43 | I | CR-30 |
+| RK-09 | Phone runs out of temporary space (about 2x the file size) | client | 4 | 3 | 1 | 12 | Medium | 12 | G2 | WP-13 WP-14 | I | CR-03 |
+| RK-12 | Data loss through DR gaps (database and objects mismatch, lost recovery key) | operations | 2 | 5 | 4 | 10 | Medium | 40 | G4 | WP-92 WP-93 WP-65 | I | CR-09 CR-10 |
+| RK-26 | Uploaded bytes differ from the iCloud original (an edited or transcoded rendition reaches the server) | client | 2 | 5 | 4 | 10 | Medium | 40 | G2 | WP-13 WP-64 WP-44 | U | CR-06 |
+| RK-31 | Assets, albums or metadata go missing in migration and nobody notices before iCloud is retired | operations | 2 | 5 | 4 | 10 | Medium | 40 | G4 | WP-65 WP-68 WP-34 | I | CR-28 |
+| RK-27 | Free up space removes the only copy of a large video before the server holds a verified object | client | 2 | 5 | 3 | 10 | Medium | 30 | G2 | WP-68 WP-14 | I | - |
+| RK-20 | Single-owner knowledge loss | sustainment | 3 | 3 | 3 | 9 | Medium | 27 | G4 | WP-83 WP-93 | I | - |
+| RK-23 | Dolby Vision, ProRes or spatial video fail in client players | media | 3 | 3 | 3 | 9 | Medium | 27 | G3 | WP-44 WP-60 | U | - |
+| RK-11 | Vendor egress persists (models, updates, maps, crash reports) | privacy | 3 | 3 | 2 | 9 | Medium | 18 | G1 | WP-50 WP-51 WP-52 WP-53 | V | CR-18 CR-19 |
+| RK-15 | Provisioning-profile expiry locks family devices out | distribution | 3 | 3 | 2 | 9 | Medium | 18 | G2 | WP-10 WP-16 | I | - |
+| RK-18 | Schedule or token budget overruns | programme | 3 | 3 | 2 | 9 | Medium | 18 | G0 | - | I | CR-27 |
+| RK-24 | Saving a shared file into a private library issues one CopyObject call, which AWS S3 caps at a 5 GiB source | server | 3 | 3 | 2 | 9 | Medium | 18 | G4 | WP-08 WP-02 | V | CR-26 |
+| RK-28 | Size gates disagree on basis and operator: web compares plaintext with >=, mobile and server compare encrypted size | client | 3 | 3 | 2 | 9 | Medium | 18 | G1 | WP-04 WP-62 | V | CR-22 |
+| RK-04 | HDR lost because playback uses the SDR derivative | media | 2 | 4 | 3 | 8 | Medium | 24 | G3 | WP-15 WP-42 | I | CR-05 |
+| RK-14 | AGPL, trademark or platform terms block distribution to family devices | legal | 2 | 3 | 3 | 6 | Low | 18 | G1 | WP-80 WP-81 WP-82 | I | CR-20 CR-21 |
+| RK-21 | Pool capacity and scrub time at 20 TB; snapshots retain deleted objects | platform | 2 | 3 | 3 | 6 | Low | 18 | G4 | WP-91 WP-92 | I | CR-12 CR-13 |
+| RK-22 | GrapheneOS builds cannot be verified or arrive late | distribution | 2 | 3 | 3 | 6 | Low | 18 | G1 | WP-20 WP-21 | I | CR-17 |
+| RK-16 | Raised limit lets one account exhaust the pool | security | 2 | 3 | 2 | 6 | Low | 12 | G2 | WP-06 WP-90 WP-91 | I | CR-11 |
+| RK-32 | The account's storage quota refuses a valid 50 GB upload | server | 2 | 3 | 2 | 6 | Low | 12 | G1 | WP-05 WP-32 | I | CR-29 |
+| RK-33 | Presigned URL issuance for about 9,900 parts is slow or oversized | server | 2 | 3 | 2 | 6 | Low | 12 | G0 | WP-01 | I | CR-25 |
+| RK-08 | Upstream declines the change | upstream | 3 | 2 | 1 | 6 | Low | 6 | G4 | WP-100 WP-101 WP-102 WP-103 | A | CR-15 |
+| RK-17 | Large fixtures and real HDR media cost disk and time | test | 3 | 2 | 1 | 6 | Low | 6 | G0 | WP-60 | I | - |
+| RK-19 | Memory or protocol behavior at 50 GB and above is untested | crypto | 1 | 5 | 4 | 5 | Low | 20 | G1 | WP-32 WP-62 | U | - |
 
 Score = likelihood x impact (1-25). RPN = likelihood x impact x detectability difficulty (1-125). Bands: High 15 or more, Medium 8-14, Low 7 or less.
 
 ## 9. Decisions and open questions
 
-| ID | Decision | Status | Decide by | Options | Driver |
-|---|---|---|---|---|---|
-| ADR-001 | Limit approach: constants first, configurable limit second | proposed | G1 | A then C | Fastest proof now; least divergence later. |
-| ADR-002 | Fork model: patch queue on upstream tags | proposed | G0 | Patch queue versus long-lived branch | Rebase in one hour (G4 C4). |
-| ADR-003 | iOS distribution: paid account with ad hoc or TestFlight | open | G0 | Free profile, paid ad hoc, TestFlight, alternative marketplace | WP-10 renewal findings; Q-01. |
-| ADR-004 | S3 backend for TrueNAS | open | G0 | Garage, RustFS, SeaweedFS, Silo | WP-01 matrix. |
-| ADR-005 | Playback: download-then-play baseline; ranged streaming as stretch | proposed | G3 | Baseline, ranged proxy, HDR HLS derivative | Q-03; WP-15 results. |
-| ADR-006 | Telemetry: off by default, hosts mirrored or blocked | proposed | G1 | Patch only, patch plus DNS sinkhole | Zero vendor connections (G1 C4). |
-| ADR-007 | Upstream: discussion first, pull request after agreement | accepted | G0 | Discussion, direct pull request, silent fork | Ente CONTRIBUTING.md. |
+| ID | Decision | Status | Decide by | Options | Driver | Catalog |
+|---|---|---|---|---|---|---|
+| ADR-001 | Limit approach: constants first, configurable limit second | proposed | G1 | A then C; C serves one cap to every client through the feature-flag response | Fastest proof now; least divergence later; one source of truth ends the three-gate mismatch (RK-28). | ADR-0002 |
+| ADR-002 | Fork model: patch queue on upstream tags | proposed | G0 | Patch queue versus long-lived branch | Rebase in one hour (G4 C4). | ADR-0001 |
+| ADR-003 | iOS distribution: paid account with ad hoc or TestFlight | open | G0 | Free profile, paid ad hoc, TestFlight, alternative marketplace | WP-10 renewal findings; Q-01. | ADR-0005 |
+| ADR-004 | S3 backend for TrueNAS | open | G0 | Garage, RustFS, SeaweedFS, Silo | WP-01 matrix. | ADR-0004 |
+| ADR-005 | Playback: download-then-play baseline; ranged streaming as stretch | proposed | G3 | Baseline, ranged proxy, HDR HLS derivative | Q-03; WP-15 results. | ADR-0007 |
+| ADR-006 | Telemetry: off by default, hosts mirrored or blocked | proposed | G1 | Patch only, patch plus DNS sinkhole | Zero vendor connections (G1 C4). | ADR-0009 |
+| ADR-007 | Upstream: discussion first, pull request after agreement | proposed | G0 | Discussion, direct pull request, silent fork | Ente CONTRIBUTING.md. | - |
+| ADR-008 | Part size and file-size ceiling | proposed | G0 | 20 MiB parts and 194 GiB; adaptive parts of 64 MiB above 100 GiB (625 GiB); more than 10,000 parts is impossible on S3-class stores | Q-11; R10 wording; per-part retry cost. | ADR-0003 |
+| ADR-009 | Background transfer policy for large uploads | proposed | G2 | Foreground only with keep-awake guidance; household push relay; Mac desktop ingest for bulk | WP-11 and WP-13 measurements; Q-02; no silent push on a self-hosted build. | ADR-0006 |
+| ADR-010 | Retry, resume and commit rules | proposed | G2 | Backoff on resets and 5xx plus an object check before discard; lock heartbeat instead of the 4 h sweep; leave as is | RK-25, RK-29; small patches that merge upstream. | ADR-0008 |
 
-| ID | Question for the owner | Default | Needed by |
-|---|---|---|---|
-| Q-01 | Do you have a Mac with Xcode and an Apple Developer Program membership, or will you get them? | Obtain both; needed by WP-10. | G0 |
-| Q-02 | Do you accept overnight foreground uploads (charging, Wi-Fi, screen on) for 50 GB+ videos? | Yes. | G2 |
-| Q-03 | How long may a 50 GB video take to start playing from the server? | Download first, then play; streaming only as a stretch. | G3 |
-| Q-04 | Where do encrypted offsite backups go? | A second site on ZFS replication. | G4 |
-| Q-05 | How many devices, and which models and OS versions, must run the build? | Five or fewer, current iOS. | G0 |
-| Q-06 | Is a Pixel or other GrapheneOS device available for tests? | Emulator first, device at G1. | G1 |
-| Q-07 | Which TrueNAS version, pool layout and free capacity will host the rig? | Report before WP-01. | G0 |
-| Q-08 | May the internalUser stopgap run on a test server now? | Yes, on the test server only. | G0 |
-| Q-09 | What name and branding should the fork carry? | A neutral name without Ente marks. | G1 |
-| Q-10 | Who posts the upstream discussion, and under which identity? | The owner. | G1 |
-| Q-11 | Is 194 GiB a sufficient per-file maximum? | Yes; the largest known video is far smaller. | G0 |
+| ID | Question for the owner | Default | Needed by | Catalog |
+|---|---|---|---|---|
+| Q-01 | Do you have a Mac with Xcode and an Apple Developer Program membership, or will you get them? | Obtain both; needed by WP-10. | G0 | CQ-02 |
+| Q-02 | Do you accept overnight foreground uploads (charging, Wi-Fi, screen on) for 50 GB+ videos? | Yes. | G2 | CQ-04 |
+| Q-03 | How long may a 50 GB video take to start playing from the server? | Download first, then play; streaming only as a stretch. | G3 | - |
+| Q-04 | Where do encrypted offsite backups go? | A second site on ZFS replication. | G4 | - |
+| Q-05 | How many devices, and which models and OS versions, must run the build? | Five or fewer, current iOS. | G0 | - |
+| Q-06 | Is a Pixel or other GrapheneOS device available for tests? | Emulator first, device at G1. | G1 | - |
+| Q-07 | Which TrueNAS version, pool layout and free capacity will host the rig? | Report before WP-01. | G0 | CQ-06 |
+| Q-08 | May the internalUser stopgap run on a test server now? | Yes, on the test server only. | G0 | CQ-13 |
+| Q-09 | What name and branding should the fork carry? | A neutral name without Ente marks. | G1 | CQ-14 |
+| Q-10 | Who posts the upstream discussion, and under which identity? | The owner. | G1 | - |
+| Q-11 | Is 194 GiB a sufficient per-file maximum? | Yes; the largest known video is far smaller. | G0 | CQ-01 |
+| Q-12 | Does the household need on-device search and face grouping on day one? | No; machine learning stays off until the LAN model mirror (WP-51) is ready. | G1 | CQ-03 |
+| Q-13 | What budget and calendar bound the effort? | Two weeks of agent effort, funded gate by gate. | G0 | CQ-05 |
+| Q-14 | Is one client package per upload grant enough for device attribution (R23), or must each file carry a device label? | Enough for now; a device label is a follow-up design. | G2 | CQ-07 |
+| Q-15 | Is import of Apple Photos albums and shared-album membership (R30) in scope? | Deferred; the work is independent of file size. | G2 | CQ-08 |
+| Q-16 | Which display and device judge HDR for R33? | The iPhone's own display plus one HDR monitor. | G3 | CQ-09 |
+| Q-17 | Can you supply a real 50 GB+ HDR iCloud video for acceptance, and a Mac for the fallback route? | Synthetic files until G1; your real video at G2. | G2 | CQ-10 |
+| Q-18 | Which TLS trust model covers LAN and VPN clients? | A public certificate by DNS challenge if you own a domain; otherwise a private CA on every device. | G0 | CQ-11 |
+| Q-19 | Who holds the recovery key, and where is the offsite copy? | Two holders; one copy offsite. | G4 | CQ-12 |

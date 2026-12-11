@@ -1,14 +1,15 @@
 {
   "meta": {
     "title": "Ente large-file support",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "as_of": "2026-12-11",
     "day0": "2026-12-11",
     "ente_commit": "2179381ba0170be7c5bdfb1bdaaa52e33f492f7b",
     "source_of_truth": "research/ente-large-file-support/manifest/lof.manifest.json",
     "effort_units": "d = elapsed days of focused work, estimate [I]",
     "option_weights": {"r10": 30, "time": 15, "maint": 15, "privacy": 10, "ios": 15, "upstream": 5, "risk": 10},
-    "option_labels": {"r10": "Satisfies R10", "time": "Time to first proof", "maint": "Low maintenance", "privacy": "Privacy and control", "ios": "iOS feasibility", "upstream": "Upstream alignment", "risk": "Low delivery risk"}
+    "option_labels": {"r10": "Satisfies R10", "time": "Time to first proof", "maint": "Low maintenance", "privacy": "Privacy and control", "ios": "iOS feasibility", "upstream": "Upstream alignment", "risk": "Low delivery risk"},
+    "catalog": {"risks": 30, "questions": 14, "adrs": 9, "maintainer_questions": 6}
   },
   "epochs": [
     {"id": "E0", "name": "Spikes and baselines", "after": [], "objective": "Replace the largest unknowns with measurements before any build investment.", "entry": "Owner approves the programme.", "exit_gate": "G0"},
@@ -52,7 +53,7 @@
     {"id": "WP-110", "e": "E0", "l": "L12", "t": "spike", "lead": "both", "dur": 2, "dep": [], "req": ["R10"], "cond": true, "title": "Stingle and c2FmZQ contingency spike", "out": "15 GB upload, resume and Live Photo findings on a custom server. Runs only if G0 triggers a pivot."},
     {"id": "WP-111", "e": "E0", "l": "L12", "t": "doc", "lead": "agent", "dur": 1, "dep": [], "req": ["R03", "R10"], "title": "Re-verify unreachable competitor sources", "out": "Updated competitor table with sources that the research agents could not reach."},
     {"id": "WP-04", "e": "E1", "l": "L1", "t": "build", "lead": "agent", "dur": 0.5, "dep": [], "early": true, "req": ["R10"], "title": "Server limit patch, tests and image digest", "out": "Patched museum image pinned by digest; unit tests green."},
-    {"id": "WP-05", "e": "E1", "l": "L1", "t": "build", "lead": "both", "dur": 2, "dep": ["WP-01"], "req": ["R01", "R05", "R08", "R09"], "title": "TrueNAS deployment as a Custom App", "out": "Museum, Postgres and S3 backend on TrueNAS; datasets; TLS with a private CA; split DNS."},
+    {"id": "WP-05", "e": "E1", "l": "L1", "t": "build", "lead": "both", "dur": 2, "dep": ["WP-01"], "req": ["R01", "R05", "R08", "R09"], "title": "TrueNAS deployment as a Custom App", "out": "Museum, Postgres and S3 backend on TrueNAS; datasets; TLS by public certificate or private CA (Q-18); split DNS; account storage limit raised."},
     {"id": "WP-12", "e": "E1", "l": "L2", "t": "build", "lead": "both", "dur": 1, "dep": ["WP-10"], "req": ["R07", "R10", "R18"], "title": "Patched iOS build on a test device", "out": "App with own bundle ID and App Group; limit and telemetry patches."},
     {"id": "WP-21", "e": "E1", "l": "L3", "t": "build", "lead": "both", "dur": 1.5, "dep": ["WP-20"], "req": ["R19", "R29"], "title": "Signed Android APK and distribution channel", "out": "APK signed with an owner-held key; self-hosted F-Droid repository or Obtainium configuration."},
     {"id": "WP-31", "e": "E1", "l": "L4", "t": "build", "lead": "agent", "dur": 1, "dep": [], "early": true, "req": ["R10", "R20"], "title": "Web and desktop patch and packages", "out": "Desktop packages for macOS and Linux with the raised limit."},
@@ -64,8 +65,9 @@
     {"id": "WP-83", "e": "E1", "l": "L9", "t": "doc", "lead": "agent", "dur": 0.5, "dep": [], "req": ["R29"], "title": "Governance for the fork", "out": "Contributing guide, definitions of ready and done, security policy, ADR process, RACI."},
     {"id": "WP-101", "e": "E1", "l": "L11", "t": "doc", "lead": "owner", "dur": 0.25, "dep": ["WP-100"], "req": ["R10"], "title": "Maintainer outreach", "out": "Owner posts the discussion; response tracking."},
     {"id": "WP-06", "e": "E2", "l": "L1", "t": "test", "lead": "both", "dur": 2, "dep": ["WP-05", "WP-32"], "req": ["R10", "R14", "R28"], "title": "Server soak: concurrent 50 GB uploads, disk full, restarts", "out": "Soak report with limits and failure behavior."},
-    {"id": "WP-13", "e": "E2", "l": "L2", "t": "test", "lead": "owner", "dur": 3, "dep": ["WP-12", "WP-05"], "req": ["R13", "R14", "R18"], "title": "iCloud-optimized 50 GB ingest test and guards", "out": "Measured iCloud download, temporary-space and resume behavior; pre-flight checks."},
-    {"id": "WP-14", "e": "E2", "l": "L2", "t": "build", "lead": "both", "dur": 2, "dep": ["WP-13"], "req": ["R14", "R18"], "title": "Upload robustness fixes", "out": "Locked-device, Low Power Mode, keep-awake and free-space handling; optional single-pass hash."},
+    {"id": "WP-08", "e": "E2", "l": "L1", "t": "test", "lead": "agent", "dur": 1, "dep": ["WP-05"], "req": ["R10", "R22"], "title": "Shared-file copy at size", "out": "Result of the copy call for 3 GiB, 6 GiB and 50 GB sources on the chosen S3 backend; part-wise copy patch if it fails."},
+    {"id": "WP-13", "e": "E2", "l": "L2", "t": "test", "lead": "owner", "dur": 3, "dep": ["WP-12", "WP-05"], "req": ["R13", "R14", "R18"], "title": "iCloud-optimized 50 GB ingest test and guards", "out": "Measured iCloud download, temporary-space and resume behavior; 4-hour lock-sweep test on a throttled uplink; pre-flight checks."},
+    {"id": "WP-14", "e": "E2", "l": "L2", "t": "build", "lead": "both", "dur": 2, "dep": ["WP-13"], "req": ["R14", "R18"], "title": "Upload robustness fixes", "out": "Locked-device, Low Power Mode, keep-awake and free-space handling; lock renewal for transfers over 4 hours; object check before discarding upload state; backoff on resets and 5xx; optional single-pass hash."},
     {"id": "WP-22", "e": "E2", "l": "L3", "t": "test", "lead": "owner", "dur": 1.5, "dep": ["WP-21", "WP-05"], "req": ["R10", "R14", "R19"], "title": "Android 50 GB upload with resume", "out": "Result report and fixes."},
     {"id": "WP-33", "e": "E2", "l": "L4", "t": "build", "lead": "both", "dur": 3, "dep": ["WP-31", "WP-05"], "req": ["R13", "R20"], "title": "Bulk import path for a 12 TB library", "out": "Mac and Linux watch-folder import of exported originals; throughput and dedup results."},
     {"id": "WP-52", "e": "E2", "l": "L6", "t": "test", "lead": "both", "dur": 1, "dep": ["WP-05", "WP-51"], "req": ["R07", "R08"], "title": "Offline LAN test, 24 hours", "out": "Internet blocked at the gateway; login, upload, browse, search, play and export pass."},
@@ -85,7 +87,7 @@
     {"id": "WP-43", "e": "E3", "l": "L5", "t": "build", "lead": "agent", "dur": 2, "dep": ["WP-15"], "req": ["R10", "R14"], "title": "Resumable download with disk preflight", "out": "Download resumes after interruption; partial files cleaned up."},
     {"id": "WP-44", "e": "E3", "l": "L5", "t": "test", "lead": "owner", "dur": 2, "dep": ["WP-12", "WP-34"], "req": ["R12", "R33"], "title": "Live Photo and Apple media-type matrix", "out": "Round-trip results for HEIC, ProRAW, Live Photo, ProRes, slow motion and time-lapse."},
     {"id": "WP-53", "e": "E4", "l": "L6", "t": "build", "lead": "both", "dur": 1, "dep": ["WP-51"], "req": ["R07"], "title": "Continuous egress monitoring", "out": "Gateway DNS-log alerts on vendor hosts."},
-    {"id": "WP-65", "e": "E4", "l": "L7", "t": "test", "lead": "owner", "dur": 2, "dep": ["WP-64", "WP-92", "WP-15", "WP-44"], "req": ["R03", "R04", "R07", "R22", "R27", "R33"], "title": "Final R33 acceptance", "out": "Real 50 GB+ iCloud HDR video; interruption; HDR playback; hash; Live Photo; second-account denial; offline LAN; fresh-install recovery."},
+    {"id": "WP-65", "e": "E4", "l": "L7", "t": "test", "lead": "owner", "dur": 2, "dep": ["WP-64", "WP-92", "WP-15", "WP-44"], "req": ["R03", "R04", "R07", "R22", "R27", "R33"], "title": "Final R33 acceptance", "out": "Real 50 GB+ iCloud HDR video; interruption; HDR playback; hash; Live Photo; second-account denial; offline LAN; fresh-install recovery; inventory reconciliation of the pilot library (counts, hashes, metadata)."},
     {"id": "WP-66", "e": "E4", "l": "L7", "t": "test", "lead": "both", "dur": 5, "dep": ["WP-90", "WP-05"], "req": ["R09", "R28"], "title": "Five-day soak", "out": "Nightly uploads of 10 GiB or more, scrub, restore and alerts."},
     {"id": "WP-73", "e": "E4", "l": "L8", "t": "drill", "lead": "agent", "dur": 0.5, "dep": ["WP-71"], "req": ["R29"], "title": "Rebase drill", "out": "Patch queue rebased onto the newest upstream tag in one hour with tests green."},
     {"id": "WP-92", "e": "E4", "l": "L10", "t": "build", "lead": "both", "dur": 3, "dep": ["WP-05"], "req": ["R04", "R27"], "title": "Backup and disaster recovery", "out": "ZFS snapshots and encrypted offsite replication; Postgres base backup and WAL; configuration and key custody."},
@@ -128,7 +130,7 @@
       "verifies": ["R05", "R10", "R13", "R14", "R18", "R32", "R33"], "reports": ["R15", "R16", "R17", "R21", "R23", "R24", "R30", "R31"],
       "criteria": [
         {"id": "C1", "metric": "Real 50 GB+ HDR video that exists only in iCloud on an Optimized-Storage iPhone", "threshold": "Uploads to the TrueNAS server and appears in the timeline with a thumbnail", "method": "WP-13, WP-64"},
-        {"id": "C2", "metric": "Interruptions: app kill, 5 minutes of airplane mode, server restart, VPN reconnect", "threshold": "Each survived; upload completes without data loss", "method": "WP-13, WP-63"},
+        {"id": "C2", "metric": "Interruptions: app kill, 5 minutes of airplane mode, server restart, VPN reconnect, process restart after 4 hours of upload on a throttled uplink", "threshold": "Each survived; upload completes without data loss", "method": "WP-13, WP-63"},
         {"id": "C3", "metric": "Hash of the exported file", "threshold": "Equals SHA-256 of the unmodified original exported from Photos on a Mac", "method": "WP-64"},
         {"id": "C4", "metric": "Temporary space and foreground time", "threshold": "Measured and documented for 50 GB", "method": "WP-13, WP-14"},
         {"id": "C5", "metric": "Fault-injection matrix", "threshold": "At least 90% of cases pass; no case loses data", "method": "WP-63"},
@@ -152,7 +154,8 @@
         {"id": "C3", "metric": "24-hour offline LAN run", "threshold": "Login, upload, browse, search, play and export pass with the internet blocked", "method": "WP-52, WP-65"},
         {"id": "C4", "metric": "Upstream rebase drill", "threshold": "Patch queue rebased onto the newest upstream tag within 1 hour; tests green", "method": "WP-73"},
         {"id": "C5", "metric": "Storage-migration drill", "threshold": "Bucket moved; clients continue; sampled hashes equal", "method": "WP-94"},
-        {"id": "C6", "metric": "Five-day soak", "threshold": "No unexplained alert; scrub and restore succeed", "method": "WP-66"}
+        {"id": "C6", "metric": "Five-day soak", "threshold": "No unexplained alert; scrub and restore succeed", "method": "WP-66"},
+        {"id": "C7", "metric": "Shared-file copy at size", "threshold": "A contributor saves a shared 6 GiB video and a shared 50 GB video into a private library; the copies hash equal to the source", "method": "WP-08"}
       ]}
   ],
   "requirements": [
@@ -187,7 +190,7 @@
     {"id": "R29", "group": "Portability, recovery and longevity", "name": "Maintenance", "prio": "hard", "impact": "guard", "lead": "L8", "base": "unknown", "note": "The fork must rebase cleanly and ship security updates."},
     {"id": "R30", "group": "Preferred", "name": "Existing album membership", "prio": "preferred", "impact": "baseline", "lead": "L7", "base": "unknown", "note": "Audit stock import of Apple albums."},
     {"id": "R31", "group": "Preferred", "name": "Apple Photos parity", "prio": "preferred", "impact": "baseline", "lead": "L7", "base": "unknown", "note": "Audit favorites, hidden, edits and people."},
-    {"id": "R32", "group": "Preferred", "name": "Cryptographic longevity", "prio": "preferred", "impact": "guard", "lead": "L6", "base": "partial", "note": "libsodium primitives; no post-quantum protection."},
+    {"id": "R32", "group": "Preferred", "name": "Cryptographic longevity", "prio": "preferred", "impact": "guard", "lead": "L6", "base": "partial", "note": "libsodium primitives for content; hybrid ML-KEM-768 and X25519 wraps sharing, recovery and session keys; audit status unknown."},
     {"id": "R33", "group": "Selection proof", "name": "Acceptance", "prio": "proof", "impact": "direct", "lead": "L7", "base": "gap", "note": "Five demonstrations; assembled at G4."}
   ],
   "derived": [
@@ -201,29 +204,39 @@
     {"id": "R10.8", "parent": "R10", "text": "A 50 GB object restores from backup and verifies by hash.", "gates": ["G4"]}
   ],
   "risks": [
-    {"id": "RK-01", "title": "iOS build cannot be signed, installed or renewed", "cat": "distribution", "l": 3, "i": 5, "d": 2, "ev": "I", "wps": ["WP-10", "WP-12", "WP-82"], "gate": "G0", "owner": "owner", "mit": "Run WP-10 first; obtain a Mac and a paid developer account; fall back to Option E."},
-    {"id": "RK-02", "title": "Foreground-only upload forces babysitting for 50 GB transfers", "cat": "client", "l": 4, "i": 4, "d": 2, "ev": "A", "wps": ["WP-11", "WP-14", "WP-16", "WP-33"], "gate": "G2", "owner": "owner", "mit": "Charge, Wi-Fi and screen-on runbook; Mac export plus desktop import for bulk; measure in WP-11."},
-    {"id": "RK-03", "title": "Playback or download fails above 3 GB on iOS, as reported on Android", "cat": "client", "l": 3, "i": 5, "d": 2, "ev": "I", "wps": ["WP-40", "WP-15", "WP-23", "WP-41", "WP-43"], "gate": "G3", "owner": "both", "mit": "Baseline in WP-40; fix in WP-15; ranged streaming as stretch WP-41."},
-    {"id": "RK-04", "title": "HDR lost because playback uses the SDR derivative", "cat": "media", "l": 2, "i": 4, "d": 3, "ev": "I", "wps": ["WP-15", "WP-42"], "gate": "G3", "owner": "agent", "mit": "Play the original; verify with ffprobe and the display indicator; decide in ADR-005."},
-    {"id": "RK-05", "title": "A server flow breaks above 5 GiB (copy, replication or cleanup)", "cat": "server", "l": 3, "i": 4, "d": 4, "ev": "U", "wps": ["WP-02", "WP-06"], "gate": "G0", "owner": "agent", "mit": "Source audit in WP-02; soak test in WP-06."},
-    {"id": "RK-06", "title": "TrueNAS S3 backend fails at 10,000 parts or behind HTTP/2", "cat": "platform", "l": 3, "i": 4, "d": 3, "ev": "A", "wps": ["WP-01", "WP-05"], "gate": "G0", "owner": "both", "mit": "Backend matrix in WP-01; no proxy hop on the S3 endpoint; HTTP/1.1 first."},
-    {"id": "RK-07", "title": "Fork maintenance outpaces the owner (API removals, version gates)", "cat": "sustainment", "l": 4, "i": 3, "d": 3, "ev": "I", "wps": ["WP-70", "WP-71", "WP-73", "WP-102", "WP-104"], "gate": "G4", "owner": "agent", "mit": "Patch queue; rebase drill; flag-based upstream design; version pinning."},
-    {"id": "RK-08", "title": "Upstream declines the change", "cat": "upstream", "l": 3, "i": 2, "d": 1, "ev": "A", "wps": ["WP-100", "WP-101", "WP-102", "WP-103"], "gate": "G4", "owner": "owner", "mit": "Keep the patch small; carry the fork; publish the evidence."},
-    {"id": "RK-09", "title": "Phone runs out of temporary space (about 2x the file size)", "cat": "client", "l": 4, "i": 3, "d": 1, "ev": "I", "wps": ["WP-13", "WP-14"], "gate": "G2", "owner": "both", "mit": "Pre-flight check with a clear error; user guidance; Mac ingest route."},
-    {"id": "RK-10", "title": "iCloud download of a 50 GB original restarts after interruption", "cat": "client", "l": 3, "i": 4, "d": 3, "ev": "U", "wps": ["WP-13", "WP-33"], "gate": "G2", "owner": "owner", "mit": "Measure in WP-13; download on a Mac and import through the desktop app as the alternate route."},
-    {"id": "RK-11", "title": "Vendor egress persists (models, updates, maps, crash reports)", "cat": "privacy", "l": 3, "i": 3, "d": 2, "ev": "V", "wps": ["WP-50", "WP-51", "WP-52", "WP-53"], "gate": "G1", "owner": "both", "mit": "Patch 0002; model mirror; DNS sinkhole; capture tests; monitoring."},
-    {"id": "RK-12", "title": "Data loss through DR gaps (database and objects mismatch, lost recovery key)", "cat": "operations", "l": 2, "i": 5, "d": 4, "ev": "I", "wps": ["WP-92", "WP-93", "WP-65"], "gate": "G4", "owner": "both", "mit": "Defined backup order; consistency check; restore drill; key custody."},
+    {"id": "RK-01", "title": "iOS build cannot be signed, installed or renewed", "cat": "distribution", "l": 3, "i": 5, "d": 2, "ev": "I", "wps": ["WP-10", "WP-12", "WP-82"], "gate": "G0", "owner": "owner", "mit": "Run WP-10 first; obtain a Mac and a paid developer account; fall back to Option E.", "xref": ["CR-16"]},
+    {"id": "RK-02", "title": "Foreground-only upload forces babysitting for 50 GB transfers", "cat": "client", "l": 4, "i": 4, "d": 2, "ev": "A", "wps": ["WP-11", "WP-14", "WP-16", "WP-33"], "gate": "G2", "owner": "owner", "mit": "Charge, Wi-Fi and screen-on runbook; Mac export plus desktop import for bulk; measure in WP-11.", "xref": ["CR-01"]},
+    {"id": "RK-03", "title": "Playback or download fails above 3 GB on iOS, as reported on Android", "cat": "client", "l": 3, "i": 5, "d": 2, "ev": "I", "wps": ["WP-40", "WP-15", "WP-23", "WP-41", "WP-43"], "gate": "G3", "owner": "both", "mit": "Baseline in WP-40; fix in WP-15; ranged streaming as stretch WP-41.", "xref": ["CR-04"]},
+    {"id": "RK-04", "title": "HDR lost because playback uses the SDR derivative", "cat": "media", "l": 2, "i": 4, "d": 3, "ev": "I", "wps": ["WP-15", "WP-42"], "gate": "G3", "owner": "agent", "mit": "Play the original; verify with ffprobe and the display indicator; decide in ADR-005.", "xref": ["CR-05"]},
+    {"id": "RK-05", "title": "A server flow breaks above 5 GiB (copy, replication or cleanup)", "cat": "server", "l": 3, "i": 4, "d": 4, "ev": "U", "wps": ["WP-02", "WP-06"], "gate": "G0", "owner": "agent", "mit": "Source audit in WP-02; soak test in WP-06; built-in replication stages each object on the museum host and checks free space plus 2 GiB; the copy flow has its own entry, RK-24."},
+    {"id": "RK-06", "title": "TrueNAS S3 backend fails at 10,000 parts or behind HTTP/2", "cat": "platform", "l": 3, "i": 4, "d": 3, "ev": "A", "wps": ["WP-01", "WP-05"], "gate": "G0", "owner": "both", "mit": "Backend matrix in WP-01; no proxy hop on the S3 endpoint; HTTP/1.1 first.", "xref": ["CR-07", "CR-08"]},
+    {"id": "RK-07", "title": "Fork maintenance outpaces the owner (API removals, version gates)", "cat": "sustainment", "l": 4, "i": 3, "d": 3, "ev": "I", "wps": ["WP-70", "WP-71", "WP-73", "WP-102", "WP-104"], "gate": "G4", "owner": "agent", "mit": "Patch queue; rebase drill; flag-based upstream design; version pinning.", "xref": ["CR-14"]},
+    {"id": "RK-08", "title": "Upstream declines the change", "cat": "upstream", "l": 3, "i": 2, "d": 1, "ev": "A", "wps": ["WP-100", "WP-101", "WP-102", "WP-103"], "gate": "G4", "owner": "owner", "mit": "Keep the patch small; carry the fork; publish the evidence.", "xref": ["CR-15"]},
+    {"id": "RK-09", "title": "Phone runs out of temporary space (about 2x the file size)", "cat": "client", "l": 4, "i": 3, "d": 1, "ev": "I", "wps": ["WP-13", "WP-14"], "gate": "G2", "owner": "both", "mit": "Pre-flight check with a clear error; user guidance; Mac ingest route.", "xref": ["CR-03"]},
+    {"id": "RK-10", "title": "iCloud download of a 50 GB original restarts after interruption", "cat": "client", "l": 3, "i": 4, "d": 3, "ev": "U", "wps": ["WP-13", "WP-33"], "gate": "G2", "owner": "owner", "mit": "Measure in WP-13; download on a Mac and import through the desktop app as the alternate route.", "xref": ["CR-02"]},
+    {"id": "RK-11", "title": "Vendor egress persists (models, updates, maps, crash reports)", "cat": "privacy", "l": 3, "i": 3, "d": 2, "ev": "V", "wps": ["WP-50", "WP-51", "WP-52", "WP-53"], "gate": "G1", "owner": "both", "mit": "Patch 0002; model mirror; DNS sinkhole; capture tests; monitoring.", "xref": ["CR-18", "CR-19"]},
+    {"id": "RK-12", "title": "Data loss through DR gaps (database and objects mismatch, lost recovery key)", "cat": "operations", "l": 2, "i": 5, "d": 4, "ev": "I", "wps": ["WP-92", "WP-93", "WP-65"], "gate": "G4", "owner": "both", "mit": "Defined backup order; consistency check; restore drill; key custody.", "xref": ["CR-09", "CR-10"]},
     {"id": "RK-13", "title": "Ente fails other hard criteria regardless of file size (R13, R22, R23, R24)", "cat": "product", "l": 3, "i": 5, "d": 3, "ev": "U", "wps": ["WP-67", "WP-68", "WP-110", "WP-112"], "gate": "G0", "owner": "both", "mit": "Triage in WP-67; hands-on audit in WP-68; contingency Option E or F."},
-    {"id": "RK-14", "title": "AGPL, trademark or platform terms block distribution to family devices", "cat": "legal", "l": 2, "i": 3, "d": 3, "ev": "I", "wps": ["WP-80", "WP-81", "WP-82"], "gate": "G1", "owner": "agent", "mit": "Compliance plans in WP-80, WP-81 and WP-82."},
+    {"id": "RK-14", "title": "AGPL, trademark or platform terms block distribution to family devices", "cat": "legal", "l": 2, "i": 3, "d": 3, "ev": "I", "wps": ["WP-80", "WP-81", "WP-82"], "gate": "G1", "owner": "agent", "mit": "Compliance plans in WP-80, WP-81 and WP-82.", "xref": ["CR-20", "CR-21"]},
     {"id": "RK-15", "title": "Provisioning-profile expiry locks family devices out", "cat": "distribution", "l": 3, "i": 3, "d": 2, "ev": "I", "wps": ["WP-10", "WP-16"], "gate": "G2", "owner": "owner", "mit": "Paid account or TestFlight; renewal calendar; guide in WP-16."},
-    {"id": "RK-16", "title": "Raised limit lets one account exhaust the pool", "cat": "security", "l": 2, "i": 3, "d": 2, "ev": "I", "wps": ["WP-06", "WP-90", "WP-91"], "gate": "G2", "owner": "both", "mit": "Per-account quota; capacity alerts; soak test."},
+    {"id": "RK-16", "title": "Raised limit lets one account exhaust the pool", "cat": "security", "l": 2, "i": 3, "d": 2, "ev": "I", "wps": ["WP-06", "WP-90", "WP-91"], "gate": "G2", "owner": "both", "mit": "Per-account quota; capacity alerts; soak test.", "xref": ["CR-11"]},
     {"id": "RK-17", "title": "Large fixtures and real HDR media cost disk and time", "cat": "test", "l": 3, "i": 2, "d": 1, "ev": "I", "wps": ["WP-60"], "gate": "G0", "owner": "both", "mit": "Size ladder; synthetic first; real media only at G2."},
-    {"id": "RK-18", "title": "Schedule or token budget overruns", "cat": "programme", "l": 3, "i": 3, "d": 2, "ev": "I", "wps": [], "gate": "G0", "owner": "owner", "mit": "Gate discipline; stretch flags; critical-path tracking in the generated schedule."},
-    {"id": "RK-19", "title": "Protocol limit at large sizes is unknown (secretstream counters, memory)", "cat": "crypto", "l": 1, "i": 5, "d": 4, "ev": "U", "wps": ["WP-32", "WP-62"], "gate": "G1", "owner": "agent", "mit": "Catalog analysis; full-size test through the harness at G1."},
+    {"id": "RK-18", "title": "Schedule or token budget overruns", "cat": "programme", "l": 3, "i": 3, "d": 2, "ev": "I", "wps": [], "gate": "G0", "owner": "owner", "mit": "Gate discipline; stretch flags; critical-path tracking in the generated schedule.", "xref": ["CR-27"]},
+    {"id": "RK-19", "title": "Memory or protocol behavior at 50 GB and above is untested", "cat": "crypto", "l": 1, "i": 5, "d": 4, "ev": "U", "wps": ["WP-32", "WP-62"], "gate": "G1", "owner": "agent", "mit": "Catalog analysis shows chunk counts far below libsodium limits [I]; measure memory and counters in the full-size harness test at G1."},
     {"id": "RK-20", "title": "Single-owner knowledge loss", "cat": "sustainment", "l": 3, "i": 3, "d": 3, "ev": "I", "wps": ["WP-83", "WP-93"], "gate": "G4", "owner": "owner", "mit": "Runbooks; governance; recorded decisions."},
-    {"id": "RK-21", "title": "Pool capacity and scrub time at 20 TB; snapshots retain deleted objects", "cat": "platform", "l": 2, "i": 3, "d": 3, "ev": "I", "wps": ["WP-91", "WP-92"], "gate": "G4", "owner": "both", "mit": "Capacity model; snapshot retention policy."},
-    {"id": "RK-22", "title": "GrapheneOS builds cannot be verified or arrive late", "cat": "distribution", "l": 2, "i": 3, "d": 3, "ev": "I", "wps": ["WP-20", "WP-21"], "gate": "G1", "owner": "both", "mit": "Owner-held signing key; Obtainium with a pinned certificate."},
-    {"id": "RK-23", "title": "Dolby Vision, ProRes or spatial video fail in client players", "cat": "media", "l": 3, "i": 3, "d": 3, "ev": "U", "wps": ["WP-44", "WP-60"], "gate": "G3", "owner": "both", "mit": "Fixture coverage; disclose limits; originals stay exportable."}
+    {"id": "RK-21", "title": "Pool capacity and scrub time at 20 TB; snapshots retain deleted objects", "cat": "platform", "l": 2, "i": 3, "d": 3, "ev": "I", "wps": ["WP-91", "WP-92"], "gate": "G4", "owner": "both", "mit": "Capacity model; snapshot retention policy.", "xref": ["CR-12", "CR-13"]},
+    {"id": "RK-22", "title": "GrapheneOS builds cannot be verified or arrive late", "cat": "distribution", "l": 2, "i": 3, "d": 3, "ev": "I", "wps": ["WP-20", "WP-21"], "gate": "G1", "owner": "both", "mit": "Owner-held signing key; Obtainium with a pinned certificate.", "xref": ["CR-17"]},
+    {"id": "RK-23", "title": "Dolby Vision, ProRes or spatial video fail in client players", "cat": "media", "l": 3, "i": 3, "d": 3, "ev": "U", "wps": ["WP-44", "WP-60"], "gate": "G3", "owner": "both", "mit": "Fixture coverage; disclose limits; originals stay exportable."},
+    {"id": "RK-24", "title": "Saving a shared file into a private library issues one CopyObject call, which AWS S3 caps at a 5 GiB source", "cat": "server", "l": 3, "i": 3, "d": 2, "ev": "V", "wps": ["WP-08", "WP-02"], "gate": "G4", "owner": "agent", "mit": "Test the copy call at 6 GiB and 50 GB on the chosen backend (WP-08); switch to part-wise copy or another backend if it fails.", "xref": ["CR-26"]},
+    {"id": "RK-25", "title": "The upload-lock sweep frees locks older than 4 hours, so a long transfer can lose its lock before commit", "cat": "client", "l": 3, "i": 4, "d": 3, "ev": "V", "wps": ["WP-13", "WP-14"], "gate": "G2", "owner": "both", "mit": "Reproduce on a throttled uplink with a forced process restart (WP-13); renew the lock per part or lengthen the window (WP-14).", "xref": ["CR-23"]},
+    {"id": "RK-26", "title": "Uploaded bytes differ from the iCloud original (an edited or transcoded rendition reaches the server)", "cat": "client", "l": 2, "i": 5, "d": 4, "ev": "U", "wps": ["WP-13", "WP-64", "WP-44"], "gate": "G2", "owner": "both", "mit": "Per-subtype hash oracle against the unmodified original exported from Photos (WP-64); compare before any local copy is removed.", "xref": ["CR-06"]},
+    {"id": "RK-27", "title": "Free up space removes the only copy of a large video before the server holds a verified object", "cat": "client", "l": 2, "i": 5, "d": 3, "ev": "I", "wps": ["WP-68", "WP-14"], "gate": "G2", "owner": "both", "mit": "Hands-on audit of delete-after-upload on an in-flight 50 GB upload (WP-68); add a verify-then-delete check if the audit finds an unsafe path (WP-14)."},
+    {"id": "RK-28", "title": "Size gates disagree on basis and operator: web compares plaintext with >=, mobile and server compare encrypted size", "cat": "client", "l": 3, "i": 3, "d": 2, "ev": "V", "wps": ["WP-04", "WP-62"], "gate": "G1", "owner": "agent", "mit": "Boundary matrix at 10 GiB, 194 GiB and one byte either side on all three gates (WP-04, WP-62); one server-advertised cap in the configurable stage (ADR-001).", "xref": ["CR-22"]},
+    {"id": "RK-29", "title": "A network error during the commit call discards a finished upload, so a 50 GB transfer restarts from zero", "cat": "client", "l": 3, "i": 4, "d": 3, "ev": "V", "wps": ["WP-13", "WP-14", "WP-63"], "gate": "G2", "owner": "agent", "mit": "Inject a drop during CompleteMultipartUpload (WP-63); check for the finished object before discarding state, or retry the commit (WP-14, ADR-010).", "xref": ["CR-24"]},
+    {"id": "RK-30", "title": "Download or playback needs 2 to 3 times the file size in free space on the viewing device", "cat": "media", "l": 4, "i": 3, "d": 3, "ev": "I", "wps": ["WP-40", "WP-15", "WP-43"], "gate": "G3", "owner": "both", "mit": "Measure peak disk use at 3, 10 and 20 GiB (WP-40); disk preflight and chunk cleanup in WP-43; view large originals on the desktop.", "xref": ["CR-30"]},
+    {"id": "RK-31", "title": "Assets, albums or metadata go missing in migration and nobody notices before iCloud is retired", "cat": "operations", "l": 2, "i": 5, "d": 4, "ev": "I", "wps": ["WP-65", "WP-68", "WP-34"], "gate": "G4", "owner": "both", "mit": "Reconcile counts, hashes and metadata against an iCloud inventory before retirement (WP-65); the export manifest (WP-34) lists the server side; keep iCloud until the report is clean.", "xref": ["CR-28"]},
+    {"id": "RK-32", "title": "The account's storage quota refuses a valid 50 GB upload", "cat": "server", "l": 2, "i": 3, "d": 2, "ev": "I", "wps": ["WP-05", "WP-32"], "gate": "G1", "owner": "agent", "mit": "Raise the account's storage limit through the admin interface during WP-05; test an upload that crosses the default limit in WP-32.", "xref": ["CR-29"]},
+    {"id": "RK-33", "title": "Presigned URL issuance for about 9,900 parts is slow or oversized", "cat": "server", "l": 2, "i": 3, "d": 2, "ev": "I", "wps": ["WP-01"], "gate": "G0", "owner": "agent", "mit": "Measure issuance time and response size in the 10,000-part rig (WP-01, G0.C1); use a larger part size if the response is too slow.", "xref": ["CR-25"]}
   ],
   "options": [
     {"id": "A", "name": "Constants patch", "role": "Fork the server and clients; raise three constants to 194 GiB.", "scores": {"r10": 5, "time": 5, "maint": 3, "privacy": 5, "ios": 3, "upstream": 2, "risk": 3}, "knockout": false},
@@ -234,26 +247,37 @@
     {"id": "F", "name": "Hybrid vault lane", "role": "Ente below 10 GiB; a separate client-side-encrypted lane above it.", "scores": {"r10": 2, "time": 4, "maint": 3, "privacy": 4, "ios": 3, "upstream": 1, "risk": 3}, "knockout": true}
   ],
   "decisions": [
-    {"id": "ADR-001", "title": "Limit approach: constants first, configurable limit second", "status": "proposed", "by": "G1", "options": "A then C", "driver": "Fastest proof now; least divergence later."},
-    {"id": "ADR-002", "title": "Fork model: patch queue on upstream tags", "status": "proposed", "by": "G0", "options": "Patch queue versus long-lived branch", "driver": "Rebase in one hour (G4 C4)."},
-    {"id": "ADR-003", "title": "iOS distribution: paid account with ad hoc or TestFlight", "status": "open", "by": "G0", "options": "Free profile, paid ad hoc, TestFlight, alternative marketplace", "driver": "WP-10 renewal findings; Q-01."},
-    {"id": "ADR-004", "title": "S3 backend for TrueNAS", "status": "open", "by": "G0", "options": "Garage, RustFS, SeaweedFS, Silo", "driver": "WP-01 matrix."},
-    {"id": "ADR-005", "title": "Playback: download-then-play baseline; ranged streaming as stretch", "status": "proposed", "by": "G3", "options": "Baseline, ranged proxy, HDR HLS derivative", "driver": "Q-03; WP-15 results."},
-    {"id": "ADR-006", "title": "Telemetry: off by default, hosts mirrored or blocked", "status": "proposed", "by": "G1", "options": "Patch only, patch plus DNS sinkhole", "driver": "Zero vendor connections (G1 C4)."},
-    {"id": "ADR-007", "title": "Upstream: discussion first, pull request after agreement", "status": "accepted", "by": "G0", "options": "Discussion, direct pull request, silent fork", "driver": "Ente CONTRIBUTING.md."}
+    {"id": "ADR-001", "title": "Limit approach: constants first, configurable limit second", "status": "proposed", "by": "G1", "options": "A then C; C serves one cap to every client through the feature-flag response", "driver": "Fastest proof now; least divergence later; one source of truth ends the three-gate mismatch (RK-28).", "xref": ["ADR-0002"]},
+    {"id": "ADR-002", "title": "Fork model: patch queue on upstream tags", "status": "proposed", "by": "G0", "options": "Patch queue versus long-lived branch", "driver": "Rebase in one hour (G4 C4).", "xref": ["ADR-0001"]},
+    {"id": "ADR-003", "title": "iOS distribution: paid account with ad hoc or TestFlight", "status": "open", "by": "G0", "options": "Free profile, paid ad hoc, TestFlight, alternative marketplace", "driver": "WP-10 renewal findings; Q-01.", "xref": ["ADR-0005"]},
+    {"id": "ADR-004", "title": "S3 backend for TrueNAS", "status": "open", "by": "G0", "options": "Garage, RustFS, SeaweedFS, Silo", "driver": "WP-01 matrix.", "xref": ["ADR-0004"]},
+    {"id": "ADR-005", "title": "Playback: download-then-play baseline; ranged streaming as stretch", "status": "proposed", "by": "G3", "options": "Baseline, ranged proxy, HDR HLS derivative", "driver": "Q-03; WP-15 results.", "xref": ["ADR-0007"]},
+    {"id": "ADR-006", "title": "Telemetry: off by default, hosts mirrored or blocked", "status": "proposed", "by": "G1", "options": "Patch only, patch plus DNS sinkhole", "driver": "Zero vendor connections (G1 C4).", "xref": ["ADR-0009"]},
+    {"id": "ADR-007", "title": "Upstream: discussion first, pull request after agreement", "status": "proposed", "by": "G0", "options": "Discussion, direct pull request, silent fork", "driver": "Ente CONTRIBUTING.md."},
+    {"id": "ADR-008", "title": "Part size and file-size ceiling", "status": "proposed", "by": "G0", "options": "20 MiB parts and 194 GiB; adaptive parts of 64 MiB above 100 GiB (625 GiB); more than 10,000 parts is impossible on S3-class stores", "driver": "Q-11; R10 wording; per-part retry cost.", "xref": ["ADR-0003"]},
+    {"id": "ADR-009", "title": "Background transfer policy for large uploads", "status": "proposed", "by": "G2", "options": "Foreground only with keep-awake guidance; household push relay; Mac desktop ingest for bulk", "driver": "WP-11 and WP-13 measurements; Q-02; no silent push on a self-hosted build.", "xref": ["ADR-0006"]},
+    {"id": "ADR-010", "title": "Retry, resume and commit rules", "status": "proposed", "by": "G2", "options": "Backoff on resets and 5xx plus an object check before discard; lock heartbeat instead of the 4 h sweep; leave as is", "driver": "RK-25, RK-29; small patches that merge upstream.", "xref": ["ADR-0008"]}
   ],
   "questions": [
-    {"id": "Q-01", "text": "Do you have a Mac with Xcode and an Apple Developer Program membership, or will you get them?", "default": "Obtain both; needed by WP-10.", "by": "G0"},
-    {"id": "Q-02", "text": "Do you accept overnight foreground uploads (charging, Wi-Fi, screen on) for 50 GB+ videos?", "default": "Yes.", "by": "G2"},
+    {"id": "Q-01", "text": "Do you have a Mac with Xcode and an Apple Developer Program membership, or will you get them?", "default": "Obtain both; needed by WP-10.", "by": "G0", "xref": ["CQ-02"]},
+    {"id": "Q-02", "text": "Do you accept overnight foreground uploads (charging, Wi-Fi, screen on) for 50 GB+ videos?", "default": "Yes.", "by": "G2", "xref": ["CQ-04"]},
     {"id": "Q-03", "text": "How long may a 50 GB video take to start playing from the server?", "default": "Download first, then play; streaming only as a stretch.", "by": "G3"},
     {"id": "Q-04", "text": "Where do encrypted offsite backups go?", "default": "A second site on ZFS replication.", "by": "G4"},
     {"id": "Q-05", "text": "How many devices, and which models and OS versions, must run the build?", "default": "Five or fewer, current iOS.", "by": "G0"},
     {"id": "Q-06", "text": "Is a Pixel or other GrapheneOS device available for tests?", "default": "Emulator first, device at G1.", "by": "G1"},
-    {"id": "Q-07", "text": "Which TrueNAS version, pool layout and free capacity will host the rig?", "default": "Report before WP-01.", "by": "G0"},
-    {"id": "Q-08", "text": "May the internalUser stopgap run on a test server now?", "default": "Yes, on the test server only.", "by": "G0"},
-    {"id": "Q-09", "text": "What name and branding should the fork carry?", "default": "A neutral name without Ente marks.", "by": "G1"},
+    {"id": "Q-07", "text": "Which TrueNAS version, pool layout and free capacity will host the rig?", "default": "Report before WP-01.", "by": "G0", "xref": ["CQ-06"]},
+    {"id": "Q-08", "text": "May the internalUser stopgap run on a test server now?", "default": "Yes, on the test server only.", "by": "G0", "xref": ["CQ-13"]},
+    {"id": "Q-09", "text": "What name and branding should the fork carry?", "default": "A neutral name without Ente marks.", "by": "G1", "xref": ["CQ-14"]},
     {"id": "Q-10", "text": "Who posts the upstream discussion, and under which identity?", "default": "The owner.", "by": "G1"},
-    {"id": "Q-11", "text": "Is 194 GiB a sufficient per-file maximum?", "default": "Yes; the largest known video is far smaller.", "by": "G0"}
+    {"id": "Q-11", "text": "Is 194 GiB a sufficient per-file maximum?", "default": "Yes; the largest known video is far smaller.", "by": "G0", "xref": ["CQ-01"]},
+    {"id": "Q-12", "text": "Does the household need on-device search and face grouping on day one?", "default": "No; machine learning stays off until the LAN model mirror (WP-51) is ready.", "by": "G1", "xref": ["CQ-03"]},
+    {"id": "Q-13", "text": "What budget and calendar bound the effort?", "default": "Two weeks of agent effort, funded gate by gate.", "by": "G0", "xref": ["CQ-05"]},
+    {"id": "Q-14", "text": "Is one client package per upload grant enough for device attribution (R23), or must each file carry a device label?", "default": "Enough for now; a device label is a follow-up design.", "by": "G2", "xref": ["CQ-07"]},
+    {"id": "Q-15", "text": "Is import of Apple Photos albums and shared-album membership (R30) in scope?", "default": "Deferred; the work is independent of file size.", "by": "G2", "xref": ["CQ-08"]},
+    {"id": "Q-16", "text": "Which display and device judge HDR for R33?", "default": "The iPhone's own display plus one HDR monitor.", "by": "G3", "xref": ["CQ-09"]},
+    {"id": "Q-17", "text": "Can you supply a real 50 GB+ HDR iCloud video for acceptance, and a Mac for the fallback route?", "default": "Synthetic files until G1; your real video at G2.", "by": "G2", "xref": ["CQ-10"]},
+    {"id": "Q-18", "text": "Which TLS trust model covers LAN and VPN clients?", "default": "A public certificate by DNS challenge if you own a domain; otherwise a private CA on every device.", "by": "G0", "xref": ["CQ-11"]},
+    {"id": "Q-19", "text": "Who holds the recovery key, and where is the offsite copy?", "default": "Two holders; one copy offsite.", "by": "G4", "xref": ["CQ-12"]}
   ],
   "repos": [
     {"id": "REPO-01", "name": "ente/ente", "url": "https://github.com/ente/ente", "role": "Subject; upstream", "license": "AGPL-3.0", "verified": true},
@@ -280,5 +304,14 @@
     {"id": "CP-10", "name": "Lomorage", "verdict": "Ruled out", "why": "No end-to-end encryption.", "ev": "A"},
     {"id": "CP-11", "name": "Mylio", "verdict": "Ruled out", "why": "Closed source.", "ev": "A"},
     {"id": "CP-12", "name": "PhotoSync with rclone crypt", "verdict": "Partial", "why": "Ingest only; no gallery.", "ev": "A"}
+  ],
+  "spikes": [
+    {"id": "E0-S1", "name": "Object-store limits", "wps": ["WP-01"]},
+    {"id": "E0-S2", "name": "The internalUser stopgap on a stock iOS app", "wps": ["WP-03", "WP-11"]},
+    {"id": "E0-S3", "name": "Playback, download and desktop baselines", "wps": ["WP-40", "WP-15", "WP-30"]},
+    {"id": "E0-S4", "name": "iOS upload without silent-push wake-ups", "wps": ["WP-11", "WP-13"]},
+    {"id": "E0-S5", "name": "iOS build, signing and install", "wps": ["WP-10"]},
+    {"id": "E0-S6", "name": "Museum size-sensitive flows", "wps": ["WP-02"]},
+    {"id": "E0-S7", "name": "Android build without Play Services", "wps": ["WP-20", "WP-21"]}
   ]
 }

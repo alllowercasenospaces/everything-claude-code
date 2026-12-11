@@ -1,5 +1,5 @@
 line,E0,E1,E2,E3,E4,E5
-L1 Server and object store,WP-01 WP-02 WP-03,WP-04 WP-05,WP-06,,,WP-07
+L1 Server and object store,WP-01 WP-02 WP-03,WP-04 WP-05,WP-06 WP-08,,,WP-07
 L2 iOS client,WP-10 WP-11,WP-12,WP-13 WP-14,WP-15,WP-16,
 L3 Android and GrapheneOS client,WP-20,WP-21,WP-22,WP-23,,
 "L4 Desktop, web and CLI",WP-30,WP-31 WP-32,WP-33,WP-34,,
