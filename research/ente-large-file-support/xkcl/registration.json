@@ -135,7 +135,7 @@
     {
       "list": "REPO",
       "file": "repos.csv",
-      "rows": 10,
+      "rows": 16,
       "note": "Ente upstream, planned fork and tracked competitor repositories. Unverified URLs are flagged."
     },
     {

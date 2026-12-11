@@ -595,7 +595,8 @@ td.c,th.c{text-align:center}.hot{color:var(--bad);font-weight:600}.cool{color:va
 function renderHtml(m, sched, v) {
   const d0 = m.meta.day0;
   const g4 = sched.gateEf.get('G4');
-  const total = m.wps.filter((w) => !w.cond).length;
+  const total = m.wps.length;
+  const optional = `${m.wps.filter((w) => w.cond).length} conditional, ${m.wps.filter((w) => w.stretch).length} stretch`;
   const badge = (ev) => ({ V: '<span class="badge b-v">verified</span>', A: '<span class="badge b-a">agent-reported</span>', I: '<span class="badge b-i">inferred</span>', U: '<span class="badge b-u">unverified</span>' }[ev] || '');
   const table = (head, rows, cls = []) => `<div class="scroll"><table><thead><tr>${head.map((h, i) => `<th${cls[i] ? ` class="${cls[i]}"` : ''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, i) => `<td${cls[i] ? ` class="${cls[i]}"` : ''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   const wpLink = (w) => `<span class="wp${w.stretch || w.cond ? ' opt' : ''}" title="${esc(w.title)}">${esc(v.mark(w))}</span>`;
@@ -613,7 +614,7 @@ function renderHtml(m, sched, v) {
 <div class="stat"><p class="statv hot">10 GiB</p><p class="statl">per-file cap on stock server and clients</p></div>
 <div class="stat"><p class="statv">3 + 4</p><p class="statl">constants + server call sites that enforce it</p></div>
 <div class="stat"><p class="statv cool">195.3 GiB</p><p class="statl">multipart ceiling: 10,000 parts x 20 MiB</p></div>
-<div class="stat"><p class="statv">${total}</p><p class="statl">work packages across ${m.loes.length} lines</p></div>
+<div class="stat"><p class="statv">${total}</p><p class="statl">work packages across ${m.loes.length} lines (${optional})</p></div>
 <div class="stat"><p class="statv cool">${fmt(g4)} d</p><p class="statl">critical path to G4 [estimate]</p></div>
 </div>
 ${table(['claim', 'value', 'label', 'source'], [

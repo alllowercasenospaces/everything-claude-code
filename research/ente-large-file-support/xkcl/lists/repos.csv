@@ -9,3 +9,9 @@ REPO-07,haiwen/seafile,https://github.com/haiwen/seafile,Competitor; ruled out,u
 REPO-08,nextcloud/server,https://github.com/nextcloud/server,Competitor; ruled out,AGPL-3.0,false
 REPO-09,syncthing/syncthing,https://github.com/syncthing/syncthing,Competitor; ruled out,MPL-2.0,false
 REPO-10,cryptomator/cryptomator,https://github.com/cryptomator/cryptomator,Competitor; ruled out,GPL-3.0,false
+REPO-11,ente/ente: server/ (museum),https://github.com/ente/ente/tree/2179381ba0170be7c5bdfb1bdaaa52e33f492f7b/server,"Component of the subject: Go server with the size gate, upload URLs, quota, replication and cleanup; patch target",AGPL-3.0,true
+REPO-12,ente/ente: mobile/apps/photos,https://github.com/ente/ente/tree/2179381ba0170be7c5bdfb1bdaaa52e33f492f7b/mobile/apps/photos,"Component of the subject: Flutter Photos app for iOS and Android with upload, playback and download; patch target",AGPL-3.0,true
+REPO-13,ente/ente: web/ and desktop/,https://github.com/ente/ente/tree/2179381ba0170be7c5bdfb1bdaaa52e33f492f7b/web,"Component of the subject: web app and Electron desktop app with the web size gate, native ffmpeg and watch folders; patch target",AGPL-3.0,true
+REPO-14,ente/ente: rust/ and cli/,https://github.com/ente/ente/tree/2179381ba0170be7c5bdfb1bdaaa52e33f492f7b/rust,Component of the subject: Rust export CLI (photos-export) and the Go admin CLI; export hash check and quota commands,AGPL-3.0,true
+REPO-15,ente/ente: docs/,https://github.com/ente/ente/tree/2179381ba0170be7c5bdfb1bdaaa52e33f492f7b/docs,Component of the subject: self-hosting and user documentation; evidence for object-store setup and upload behavior,AGPL-3.0,true
+REPO-16,ente/ente: mobile/apps/auth and mobile/apps/locker,https://github.com/ente/ente/tree/2179381ba0170be7c5bdfb1bdaaa52e33f492f7b/mobile/apps,"Component of the subject: sibling apps on the same server and shared packages; out of scope, watched for regressions",AGPL-3.0,true
