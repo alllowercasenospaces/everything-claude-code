@@ -1,0 +1,36 @@
+gate,epoch,name,criterion,metric,threshold,method,finish_day
+G0,E0,Path decision,G0.C1,"10,000-part multipart upload (5 MiB parts, about 48.8 GiB) on at least one S3 backend with museum-issued URLs",CompleteMultipartUpload returns 200 and the object hash equals the source,WP-01 log and SHA-256,3.25
+G0,E0,Path decision,G0.C2,Stock iOS app uploads 15 GiB through the internalUser stopgap,Outcome recorded with logs (information gate),"WP-03, WP-11",3.25
+G0,E0,Path decision,G0.C3,Museum flows that scale with object size,0 unclassified flows at 5 GiB or more; each flow marked safe or unsafe with evidence,WP-02 table,3.25
+G0,E0,Path decision,G0.C4,iOS build with own bundle ID installs and logs in to the test server on one device,Pass; renewal path documented,WP-10,3.25
+G0,E0,Path decision,G0.C5,Foreground upload baseline at 15 GiB,"Wall-clock, temporary space and thermal events recorded; after force-quit, fewer than 5% of completed parts re-send",WP-11,3.25
+G0,E0,Path decision,G0.C6,"Playback and download matrix at 3, 10 and 20 GiB","Every cell filled with pass, fail or HDR flag",WP-40,3.25
+G0,E0,Path decision,G0.C7,Conformance triage of stock Ente,All 33 criteria carry a verdict with evidence; hard gaps counted,WP-67,3.25
+G1,E1,First round trip,G1.C1,Synthetic 50 GB (decimal) 10-bit HLG HEVC file uploads through the desktop app on the LAN,Completes; interrupted at 40-60% by killing the client; resumes without re-sending more than 10% of completed parts,WP-32 museum logs,5.25
+G1,E1,First round trip,G1.C2,Exported copy of the same file via CLI and desktop download,SHA-256 equals the source,WP-32,5.25
+G1,E1,First round trip,G1.C3,Stored object content,Object bytes differ from plaintext and decrypt only with client keys,WP-32 inspection,5.25
+G1,E1,First round trip,G1.C4,Vendor-host connections during a first-run capture,0 connections outside the allowlist,"WP-50, WP-51 capture",5.25
+G1,E1,First round trip,G1.C5,Server build reproducibility,Two builds from the same commit give the same image digest,"WP-04, WP-71",5.25
+G1,E1,First round trip,G1.C6,Museum memory during the upload,Peak resident memory does not grow with object size [threshold set after WP-01],WP-32 metrics,5.25
+G1,E1,First round trip,G1.C7,Machine-learning model downloads on first run,Models load from the LAN mirror; 0 requests reach the vendor model host,WP-51 capture,5.25
+G1,E1,First round trip,G1.C8,Deployment topology on TrueNAS,Museum and the S3 endpoint answer at one address from LAN and VPN clients; an external scan finds 0 open public ports,WP-05,5.25
+G1,E1,First round trip,G1.C9,Android build without Google services,"APK builds from source, signs with the owner-held key, installs on GrapheneOS and logs in",WP-21,5.25
+G1,E1,First round trip,G1.C10,Source availability and build provenance,Patched source is published to network users; an SBOM accompanies each artifact,WP-71,5.25
+G2,E2,iOS acceptance,G2.C1,Real 50 GB+ HDR video that exists only in iCloud on an Optimized-Storage iPhone,Uploads to the TrueNAS server and appears in the timeline with a thumbnail,"WP-13, WP-64",10.25
+G2,E2,iOS acceptance,G2.C2,"Interruptions: app kill, 5 minutes of airplane mode, server restart, VPN reconnect",Each survived; upload completes without data loss,"WP-13, WP-63",10.25
+G2,E2,iOS acceptance,G2.C3,Hash of the exported file,Equals SHA-256 of the unmodified original exported from Photos on a Mac,WP-64,10.25
+G2,E2,iOS acceptance,G2.C4,Temporary space and foreground time,Measured and documented for 50 GB,"WP-13, WP-14",10.25
+G2,E2,iOS acceptance,G2.C5,Fault-injection matrix,At least 90% of cases pass; no case loses data,WP-63,10.25
+G2,E2,iOS acceptance,G2.C6,"Stock-behavior audit of R15-R17, R21, R23, R24, R30, R31",Every item carries a verdict with reproduction steps,WP-68,10.25
+G2,E2,iOS acceptance,G2.C7,Encryption coverage and server-visibility statement,"Lists every field the server stores in plaintext, checked against a database dump; names the algorithms, key hierarchy and rotation path",WP-84,10.25
+G3,E3,HDR playback and export,G3.C1,Original plays with HDR on an HDR display from iPhone or iPad and Mac,ffprobe shows PQ or HLG transfer; display indicator shows HDR; no tone-mapped derivative used,WP-15 screen recording,9.25
+G3,E3,HDR playback and export,G3.C2,"3 GB, 10 GB and 50 GB originals download and play on iOS, desktop and Android","All 9 cells pass, or each failure has a filed upstream issue and a workaround","WP-15, WP-23",9.25
+G3,E3,HDR playback and export,G3.C3,Live Photo round trip,Still and video hashes equal the source components,WP-44,9.25
+G3,E3,HDR playback and export,G3.C4,Interrupted download,Resumes and completes with a matching hash,WP-43,9.25
+G3,E3,HDR playback and export,G3.C5,Export manifest,Sidecar lists every file with SHA-256 and album relationships,WP-34,9.25
+G4,E4,Operate and recover,G4.C1,Disaster-recovery drill on a fresh host,Database and objects restore; a fresh client signs in with the recovery key; 3 random files of 10 GiB or more verify by hash,"WP-65, WP-92",11.75
+G4,E4,Operate and recover,G4.C2,Second-account denial,"Account B cannot list, fetch or decrypt account A's large file",WP-65,11.75
+G4,E4,Operate and recover,G4.C3,24-hour offline LAN run,"Login, upload, browse, search, play and export pass with the internet blocked","WP-52, WP-65",11.75
+G4,E4,Operate and recover,G4.C4,Upstream rebase drill,Patch queue rebased onto the newest upstream tag within 1 hour; tests green,WP-73,11.75
+G4,E4,Operate and recover,G4.C5,Storage-migration drill,Bucket moved; clients continue; sampled hashes equal,WP-94,11.75
+G4,E4,Operate and recover,G4.C6,Five-day soak,No unexplained alert; scrub and restore succeed,WP-66,11.75

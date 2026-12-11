@@ -1,0 +1,24 @@
+id,title,cat,l,i,d,score,rpn,band,gate,owner,wps,mit,ev
+RK-01,"iOS build cannot be signed, installed or renewed",distribution,3,5,2,15,30,High,G0,owner,WP-10;WP-12;WP-82,Run WP-10 first; obtain a Mac and a paid developer account; fall back to Option E.,I
+RK-02,Foreground-only upload forces babysitting for 50 GB transfers,client,4,4,2,16,32,High,G2,owner,WP-11;WP-14;WP-16;WP-33,"Charge, Wi-Fi and screen-on runbook; Mac export plus desktop import for bulk; measure in WP-11.",A
+RK-03,"Playback or download fails above 3 GB on iOS, as reported on Android",client,3,5,2,15,30,High,G3,both,WP-40;WP-15;WP-23;WP-41;WP-43,Baseline in WP-40; fix in WP-15; ranged streaming as stretch WP-41.,I
+RK-04,HDR lost because playback uses the SDR derivative,media,2,4,3,8,24,Medium,G3,agent,WP-15;WP-42,Play the original; verify with ffprobe and the display indicator; decide in ADR-005.,I
+RK-05,"A server flow breaks above 5 GiB (copy, replication or cleanup)",server,3,4,4,12,48,Medium,G0,agent,WP-02;WP-06,Source audit in WP-02; soak test in WP-06.,U
+RK-06,"TrueNAS S3 backend fails at 10,000 parts or behind HTTP/2",platform,3,4,3,12,36,Medium,G0,both,WP-01;WP-05,Backend matrix in WP-01; no proxy hop on the S3 endpoint; HTTP/1.1 first.,A
+RK-07,"Fork maintenance outpaces the owner (API removals, version gates)",sustainment,4,3,3,12,36,Medium,G4,agent,WP-70;WP-71;WP-73;WP-102;WP-104,Patch queue; rebase drill; flag-based upstream design; version pinning.,I
+RK-08,Upstream declines the change,upstream,3,2,1,6,6,Low,G4,owner,WP-100;WP-101;WP-102;WP-103,Keep the patch small; carry the fork; publish the evidence.,A
+RK-09,Phone runs out of temporary space (about 2x the file size),client,4,3,1,12,12,Medium,G2,both,WP-13;WP-14,Pre-flight check with a clear error; user guidance; Mac ingest route.,I
+RK-10,iCloud download of a 50 GB original restarts after interruption,client,3,4,3,12,36,Medium,G2,owner,WP-13;WP-33,Measure in WP-13; download on a Mac and import through the desktop app as the alternate route.,U
+RK-11,"Vendor egress persists (models, updates, maps, crash reports)",privacy,3,3,2,9,18,Medium,G1,both,WP-50;WP-51;WP-52;WP-53,Patch 0002; model mirror; DNS sinkhole; capture tests; monitoring.,V
+RK-12,"Data loss through DR gaps (database and objects mismatch, lost recovery key)",operations,2,5,4,10,40,Medium,G4,both,WP-92;WP-93;WP-65,Defined backup order; consistency check; restore drill; key custody.,I
+RK-13,"Ente fails other hard criteria regardless of file size (R13, R22, R23, R24)",product,3,5,3,15,45,High,G0,both,WP-67;WP-68;WP-110;WP-112,Triage in WP-67; hands-on audit in WP-68; contingency Option E or F.,U
+RK-14,"AGPL, trademark or platform terms block distribution to family devices",legal,2,3,3,6,18,Low,G1,agent,WP-80;WP-81;WP-82,"Compliance plans in WP-80, WP-81 and WP-82.",I
+RK-15,Provisioning-profile expiry locks family devices out,distribution,3,3,2,9,18,Medium,G2,owner,WP-10;WP-16,Paid account or TestFlight; renewal calendar; guide in WP-16.,I
+RK-16,Raised limit lets one account exhaust the pool,security,2,3,2,6,12,Low,G2,both,WP-06;WP-90;WP-91,Per-account quota; capacity alerts; soak test.,I
+RK-17,Large fixtures and real HDR media cost disk and time,test,3,2,1,6,6,Low,G0,both,WP-60,Size ladder; synthetic first; real media only at G2.,I
+RK-18,Schedule or token budget overruns,programme,3,3,2,9,18,Medium,G0,owner,,Gate discipline; stretch flags; critical-path tracking in the generated schedule.,I
+RK-19,"Protocol limit at large sizes is unknown (secretstream counters, memory)",crypto,1,5,4,5,20,Low,G1,agent,WP-32;WP-62,Catalog analysis; full-size test through the harness at G1.,U
+RK-20,Single-owner knowledge loss,sustainment,3,3,3,9,27,Medium,G4,owner,WP-83;WP-93,Runbooks; governance; recorded decisions.,I
+RK-21,Pool capacity and scrub time at 20 TB; snapshots retain deleted objects,platform,2,3,3,6,18,Low,G4,both,WP-91;WP-92,Capacity model; snapshot retention policy.,I
+RK-22,GrapheneOS builds cannot be verified or arrive late,distribution,2,3,3,6,18,Low,G1,both,WP-20;WP-21,Owner-held signing key; Obtainium with a pinned certificate.,I
+RK-23,"Dolby Vision, ProRes or spatial video fail in client players",media,3,3,3,9,27,Medium,G3,both,WP-44;WP-60,Fixture coverage; disclose limits; originals stay exportable.,U

@@ -1,0 +1,7 @@
+id,name,after,objective,entry,exit_gate,start_day,end_day
+E0,Spikes and baselines,,Replace the largest unknowns with measurements before any build investment.,Owner approves the programme.,G0,0,3.25
+E1,Minimal fork and first round trip,G0,Ship the smallest patch set and prove one 50 GB file round-trips with a matching hash.,G0 returns GO.,G1,3.25,5.25
+E2,iOS acceptance and failure handling,G1,Prove a real iCloud-optimized 50 GB HDR video uploads from an iPhone and survives interruptions.,G1 passed.,G2,5.25,10.25
+E3,"Playback, download and export at scale",G1,"Prove HDR playback of originals, resumable download and byte-exact export for 3 GB to 50 GB files.",G1 passed; runs in parallel with E2.,G3,5.25,9.25
+E4,"Operate, recover and sustain",G1,"Prove recovery, second-account denial, offline LAN operation and a one-hour upstream rebase.",G1 passed; final acceptance waits for G2 and G3.,G4,5.25,11.75
+E5,Upstream convergence,,"Replace the fork patch with a configurable limit that upstream accepts, and track upstream releases.",Starts at E0 with the discussion draft; code waits for maintainer agreement.,,0,7.75

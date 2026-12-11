@@ -1,0 +1,11 @@
+id,name,url,role,license,verified
+REPO-01,ente/ente,https://github.com/ente/ente,Subject; upstream,AGPL-3.0,true
+REPO-02,"Fork of ente/ente (name pending, Q-09)",,Planned fork carrying the patch queue,AGPL-3.0,false
+REPO-03,immich-app/immich,https://github.com/immich-app/immich,Competitor; ruled out,AGPL-3.0,false
+REPO-04,c2FmZQ/c2FmZQ,https://github.com/c2FmZQ/c2FmZQ,Contingency server (Option E),unverified,false
+REPO-05,Stingle Photos clients,,Contingency clients (Option E),unverified,false
+REPO-06,Peergos/Peergos,https://github.com/Peergos/Peergos,Competitor; ruled out,unverified,false
+REPO-07,haiwen/seafile,https://github.com/haiwen/seafile,Competitor; ruled out,unverified,false
+REPO-08,nextcloud/server,https://github.com/nextcloud/server,Competitor; ruled out,AGPL-3.0,false
+REPO-09,syncthing/syncthing,https://github.com/syncthing/syncthing,Competitor; ruled out,MPL-2.0,false
+REPO-10,cryptomator/cryptomator,https://github.com/cryptomator/cryptomator,Competitor; ruled out,GPL-3.0,false

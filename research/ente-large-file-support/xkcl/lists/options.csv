@@ -1,0 +1,7 @@
+id,name,role,r10,time,maint,privacy,ios,upstream,risk,weighted_pct,knockout
+A,Constants patch,Fork the server and clients; raise three constants to 194 GiB.,5,5,3,5,3,2,3,81,false
+B,Administrator stopgap,Set internalUser on accounts; stock clients and server allow 20 GiB.,1,5,5,4,5,3,4,70,true
+C,Configurable limit,Museum setting plus remote-store flag that clients honor; upstreamable.,5,3,4,5,3,5,3,81,false
+D,Maintained fork,"Operating model for A or C: patch queue, CI, rebase cadence.",5,3,2,5,3,2,3,72,false
+E,Alternative stack,"Stingle with c2FmZQ server, or another candidate.",2,2,2,3,3,1,2,44,false
+F,Hybrid vault lane,Ente below 10 GiB; a separate client-side-encrypted lane above it.,2,4,3,4,3,1,3,57,true

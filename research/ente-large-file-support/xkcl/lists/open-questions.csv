@@ -1,0 +1,12 @@
+id,text,default,by
+Q-01,"Do you have a Mac with Xcode and an Apple Developer Program membership, or will you get them?",Obtain both; needed by WP-10.,G0
+Q-02,"Do you accept overnight foreground uploads (charging, Wi-Fi, screen on) for 50 GB+ videos?",Yes.,G2
+Q-03,How long may a 50 GB video take to start playing from the server?,"Download first, then play; streaming only as a stretch.",G3
+Q-04,Where do encrypted offsite backups go?,A second site on ZFS replication.,G4
+Q-05,"How many devices, and which models and OS versions, must run the build?","Five or fewer, current iOS.",G0
+Q-06,Is a Pixel or other GrapheneOS device available for tests?,"Emulator first, device at G1.",G1
+Q-07,"Which TrueNAS version, pool layout and free capacity will host the rig?",Report before WP-01.,G0
+Q-08,May the internalUser stopgap run on a test server now?,"Yes, on the test server only.",G0
+Q-09,What name and branding should the fork carry?,A neutral name without Ente marks.,G1
+Q-10,"Who posts the upstream discussion, and under which identity?",The owner.,G1
+Q-11,Is 194 GiB a sufficient per-file maximum?,Yes; the largest known video is far smaller.,G0
