@@ -103,6 +103,8 @@ the capture time and location live in the container's metadata keys, which are k
 
 - The output is written under a `.partial` name and renamed into place, so a crash never leaves a half-written clip
   under its final name. A failed run leaves nothing behind. [`test_a_failed_cut_raises_and_leaves_no_partial_file`]
+- A clip is never written over its own source: a one-clip result keeps the source's name, so an output folder that
+  is the source's own folder is refused. [`test_a_clip_is_never_written_over_its_own_source`]
 - `-movflags +use_metadata_tags` is required: without it ffmpeg 6.1 drops Apple's location and creation-date keys.
   [V, reproduced]
 - ffmpeg never copies the container `creation_time` on a stream-copy cut, so lofbridge always sets it. [V, reproduced]
@@ -141,8 +143,9 @@ is not exact: with `outpoint` set to the authoritative length it duplicates 2 vi
 seam [V, reproduced]. The exact method cuts each clip's video by decode time at the midpoint just before the next
 keyframe packet, cuts the other streams at the authoritative length while dropping packets that precede the seam
 (`-ss 0 -copypriorss 0` after the first clip), joins each kind with the concat demuxer, and muxes the two results with
-the first clip's metadata. It refuses a clip whose size or SHA-256 differs from the manifest.
-[`test_join_refuses_a_clip_that_was_altered`]
+the first clip's metadata. It refuses a clip whose size or SHA-256 differs from the manifest
+[`test_join_refuses_a_clip_that_was_altered`], and it never overwrites an existing file, so the output can never
+replace the original [`test_join_never_overwrites_an_existing_file`].
 
 ## 7. Adapters
 
@@ -168,14 +171,19 @@ if the file's size still equals the size announced at discovery.
 [`test_a_folder_filled_by_a_puller_can_discard_its_copy_after_release_but_not_a_changed_file`, `test_folder_source_never_deletes_originals`] [`test_folder_source_finds_media_and_skips_unfinished_or_hidden_files`]
 
 **Folder sink.** Stages the clip beside the watched folder, then renames it into place so a watcher never sees a
-partial file; never rewrites a file already in place. `confirm_cmd` answers confirmation; `trust_handover: true`
-accepts presence in the folder as proof and is unsafe.
+partial file; never rewrites a file already in place. A file of another size under the clip's name is an integrity
+error: the asset is QUARANTINED and the file stays as it is
+[`test_folder_sink_never_replaces_a_different_file_that_holds_the_clips_name`]. `confirm_cmd` answers confirmation;
+`trust_handover: true` accepts presence in the folder as proof and is unsafe. The sink never removes a clip from the
+drop folder, not even after confirmation; see section 11.
 
 **Command adapters.** The owner binds any tool with argument lists. Placeholders: `{id}`, `{filename}`, `{dest}`,
 `{size}`, `{path}` for sources; `{ref}`, `{path}`, `{name}`, `{original_name}`, `{asset_id}`, `{sha256}`, `{blake2b}`,
 `{bytes}`, `{stored_size}`, `{index}`, `{count}`, `{creation_time}`, `{source_creation_time}` for sinks.
 `discover` prints one JSON object per line: `{"id", "filename", "size", "kind", "created_at", "meta"}`. `fetch` writes
-`{dest}/{filename}`. A confirm command exits 0 confirmed, 1 not yet, 2 mismatch (a human must look), other: error.
+`{dest}/{filename}`; `filename` must be a bare file name, and a line that carries a folder part is refused
+[`test_command_source_refuses_a_file_name_that_carries_a_path`]. A confirm command exits 0 confirmed, 1 not yet,
+2 mismatch (a human must look), other: error.
 
 **Recipes.** `lofbridge.recipes.osxphotos_discover` lists the videos at or above a size from the Photos library, and
 `lofbridge.recipes.osxphotos_fetch` exports one asset through PhotoKit. Both build their argument lists from an allow-list
@@ -217,7 +225,9 @@ passed the quota check; that does not prove the ciphertext decrypts. [V] The con
 1. At cut time, compute the clip's BLAKE2b-512 (base64) and its stored size `n + 17 × ceil(n / 4 MiB)`.
 2. After the upload, list the album with `ente photos file list --album NAME --json`.
 3. The clip is confirmed when an entry has the clip's file name, the same `hash` and the same `sizeBytes`.
-   `python -m lofbridge.confirm_ente` does this and returns the exit codes of section 7.
+   `python -m lofbridge.confirm_ente` does this and returns the exit codes of section 7. A usage error or a listing
+   it cannot read is exit 3, never 1 or 2.
+   [`test_a_usage_error_or_a_broken_listing_is_exit_3_never_not_yet_or_mismatch`]
 4. A name with a different hash or size is exit 2: the asset is QUARANTINED and nothing is purged.
 
 Calibrate once on a test file before trusting step 3 (RUNBOOK step 5). A spot-check by downloading a clip and
@@ -244,10 +254,16 @@ re-hashing it proves the ciphertext decrypts; do it for the first clip of each s
 
 ## 11. Disk and batching
 
-Scratch need for one source of size `B` with clips up to `M`: `B + M` (one clip in flight); `B` for PASSTHROUGH with a
-source that copies to scratch; `0` for an in-place folder source. The pipeline requires `need + reserve_bytes` free
-before every fetch and `1.05 × estimated clip size + reserve_bytes` before every cut. A 50 GB source needs about 60 GB
-of free scratch. One asset is processed at a time; `batch_size` limits assets per run.
+Scratch need for one source of size `B` with clips up to `M`: `B + M` (one clip in flight) for a source that copies to
+scratch, `B` when that source is PASSTHROUGH; `M` for an in-place folder source, `0` when that source is PASSTHROUGH.
+The pipeline requires `need + reserve_bytes` free before every fetch and `1.05 × estimated clip size + reserve_bytes`
+before every cut. A 50 GB source needs about 60 GB of scratch, and with the default reserve of 30 GB the guard wants
+90 GB free before the fetch. One asset is processed at a time; `batch_size` limits assets per run.
+
+Two things use disk space that this guard does not count. A folder sink in `copy` mode writes a second copy of each
+clip into the drop folder, and nothing removes it after confirmation, so the drop folder grows by the size of every
+clip until you clear it by hand [`test_the_drop_folder_is_empty_again_after_release`, expected to fail until item OT-1
+of `kit/OPUS_TODO.md` is done]. A `prepare_cmd` downloads before any check runs.
 
 ## 12. Parameters
 
@@ -328,7 +344,8 @@ Profiles (set these keys together):
 | F11 | Local Network access denied to the LaunchAgent | confirm fails with "no route to host" | confirm error text | run from Terminal |
 | F12 | desktop app runs out of memory on a large clip | the app crashes or stalls | confirm timeout | use the stock-desktop profile, or the `internalUser` flag |
 | F13 | deleting the watched copy | Ente moves the file out of its album | documented behaviour [V] | expected; add clips to an album by name |
-| F14 | the source changes while it is processed | wrong clips | size check at fetch and at upload | FAILED; refetch |
+| F14 | the source changes while it is processed | wrong clips | size check at fetch and at upload [`test_a_cut_clip_that_changed_on_disk_is_cut_again_not_uploaded`] | FAILED; a changed clip is cut again |
+| F14b | two sources share a file name (`IMG_0001.MOV` of two years) | their clips share names in the drop folder and in the album | the folder sink refuses to replace the file | QUARANTINED; see RUNBOOK troubleshooting (item OT-3) |
 | F15 | a destructive flag reaches a library tool | data loss in the owner's library | `test_fetch_refuses_flags_outside_the_allow_list` and the WP-Q1 oracle | recipes build their argument lists from an allow-list |
 | F16 | Ente holds a different file under the clip's name | silent corruption | exit code 2 | quarantine; nothing purged |
 | F17 | one group of pictures plus the overlap exceeds the target | no valid plan | `PlanError` | quarantine; raise `chunk_target_bytes` or cut by hand |

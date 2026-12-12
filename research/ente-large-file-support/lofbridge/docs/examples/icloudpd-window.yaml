@@ -1,5 +1,7 @@
 # Originals come from iCloud.com through icloudpd, one date window per run. The puller never passes a delete option.
 # Needs the work package WP-Q1 (recipes/icloudpd_pull.py). Sign in to icloudpd once from Terminal first.
+# No shell runs prepare_cmd, so nothing expands the ~ in its arguments below. Until the recipe does that itself
+# (item OT-5 in kit/OPUS_TODO.md), write the cookie folder and the state file as full paths.
 source:
   type: folder
   root: ~/lofbridge-incoming

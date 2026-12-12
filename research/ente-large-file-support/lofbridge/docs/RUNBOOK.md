@@ -50,7 +50,11 @@ Copy `parameters.yaml` to `~/.lofbridge/config.yaml` and change only what differ
 
 - `source.root`: the folder that holds your originals (an export folder, or the folder your puller fills).
 - `sink.dest`: the folder the Ente desktop app watches. Add it in the app under Settings, Watch folders.
-- `sink.confirm_cmd`: leave the shipped command and set `--album` to the album that folder maps to.
+- `sink.confirm_cmd`: leave the shipped command and set `--album` to the album that folder maps to. Its `python3`
+  must be the Python that has lofbridge installed. Another Python exits 1 ("No module named lofbridge"), which
+  lofbridge reads as "not yet" until `confirm.timeout_s` runs out.
+- `confirm.timeout_s`: one hour by default. A 9.8 GB clip needs longer than that on an upload line below about
+  22 Mbit/s; raise the value to fit your line, because three timeouts park the asset until `lofbridge retry`.
 - `policy`: the stock desktop path reads a whole upload into memory, so choose the 3.5 GB profile from the comments
   unless step 3 worked.
 
@@ -94,9 +98,14 @@ lofbridge run --once    --config ~/.lofbridge/config.yaml     # does it
 lofbridge status        --config ~/.lofbridge/config.yaml
 ```
 
-**Check.** `status` shows every asset as `RELEASED`, the watch folder is empty again, the originals are untouched,
-and `~/.lofbridge/manifests/` holds one manifest per asset. In Ente, the clips sit in Uncategorized (the app moves a
-file out of its album when you delete the local copy); add them to an album by name if you want them grouped.
+**Check.** `status` shows every asset as `RELEASED`, the originals are untouched (or moved to `done_dir`), the scratch
+folder holds no clip, and `~/.lofbridge/manifests/` holds one manifest per asset.
+
+**Clear the watch folder by hand.** lofbridge deletes its own scratch copy of a clip after confirmation, but it does
+not yet remove the copy in the watch folder (item OT-1 in `kit/OPUS_TODO.md`). That folder keeps every clip, so on a
+small disk a long batch ends with `no room`. Delete the clips of an asset from the watch folder once `status` shows
+it as `RELEASED`. The app then moves those files out of their album into Uncategorized [V]; add them to an album by
+name if you want them grouped.
 
 ## 7. Run it unattended
 
@@ -105,7 +114,10 @@ lofbridge launchd --config ~/.lofbridge/config.yaml > ~/Library/LaunchAgents/loc
 lofbridge launchd --script --config ~/.lofbridge/config.yaml     # prints the install commands
 ```
 
-Run the printed `launchctl bootstrap` line. Keep the Mac on AC power with the lid open. Lock the screen; do not
+Run the printed `mkdir`, `plutil` and `launchctl bootstrap` lines; skip the `cp` line, because the first command
+above already wrote the plist. If the Ente command-line tool needs `ENTE_CLI_HOME`, add it under `macos.env` (it is a
+path, not a secret); whether the tool reaches its vault key from a LaunchAgent is [U], so watch the first confirmation.
+Keep the Mac on AC power with the lid open. Lock the screen; do not
 close the lid unless an external display and keyboard are attached. Stop a batch at any time with
 `lofbridge stop`; the current step finishes and the run ends.
 
@@ -131,7 +143,8 @@ audio packet equals the original; without the original, it still checks every cl
 | `status` shows `QUARANTINED` with "HDR or codec signalling differs" | The cut lost the colour tags, the rotation or the HDR10 metadata. Keep the original. Keep the `ffprobe` output of source and clip. |
 | `QUARANTINED` with "the clip lost 'DOVI configuration record'" | You set `verify.on_signalling_loss: quarantine`. Set it back to `warn` to accept clips that play as plain HLG, or keep the original. |
 | `FAILED` with "ffmpeg failed" and a codec message | ffmpeg cannot write a track of this file (an unusual audio codec, for example). Run `ffprobe -show_streams` on the original and keep the output; the file stays where it is. |
-| `FAILED` with "not confirmed in 3600 s" | The desktop app is closed, asleep, or the watch folder is not mapped. Open the app; `lofbridge retry --all`. |
+| `FAILED` with "not confirmed in 3600 s" | The desktop app is closed, asleep, or the watch folder is not mapped; or the upload takes longer than `confirm.timeout_s`; or the confirm command cannot start (run it by hand from the log). Fix that; `lofbridge retry --all`. |
+| `QUARANTINED` with "already exists and is not this clip" | Another source with the same file name left a clip of that name in the watch folder. lofbridge never replaces it. Once the older asset is `RELEASED`, delete its clips from the watch folder, then `lofbridge retry` the new one. If Ente's album still lists the older clip under that name, the confirm step reports a mismatch: rename the source and run it as a new asset (item OT-3). |
 | `FAILED` with "no route to host" from the confirm command | The LaunchAgent cannot reach your local network. Run `lofbridge run --loop` from Terminal inside `caffeinate -i`. |
 | `no room` in the run summary | Free space is below the scratch need plus `disk.reserve_bytes`. Free space or lower the reserve. |
 | Ente shows a clip in Uncategorized | Expected: deleting the watched copy removes the album link. The file is stored. |

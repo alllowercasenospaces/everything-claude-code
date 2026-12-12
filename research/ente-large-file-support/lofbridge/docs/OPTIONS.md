@@ -90,8 +90,13 @@ on a 500 Mbit/s line [I]:
 | Confirmation listing | under 1 min |
 | **Total** | **about 35 to 45 min** |
 
-One terabyte of oversize videos takes about 12 hours at 500 Mbit/s and three days at 100 Mbit/s. The download line
-sets the pace. Disk need stays near the source size plus one clip: about 60 GB of free scratch for a 50 GB video.
+One terabyte of oversize videos (twenty such files) takes about 12 to 15 hours at 500 Mbit/s and about 30 hours at
+100 Mbit/s, where the download alone takes 67 minutes per file [I]. The download line sets the pace. The LaunchAgent
+takes one file per start and starts every 15 minutes, which adds up to 15 minutes of waiting per file.
+
+Scratch need stays near the source size plus one clip: about 60 GB for a 50 GB video. The disk guard also keeps
+`disk.reserve_bytes` (30 GB) free, so it wants 90 GB free before it fetches that video. The folder the desktop app
+watches is not counted and is not cleared: it keeps a copy of every clip until you delete it (RUNBOOK step 6).
 
 ## Recommended order for tonight
 
