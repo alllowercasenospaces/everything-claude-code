@@ -288,3 +288,39 @@ def test_a_cut_clip_that_changed_on_disk_is_cut_again_not_uploaded(tmp_path):
     assert p.run_once().released == 1
     assert len(engine.cuts) == cuts_before + 2  # clip 1 again, then clip 2
     assert all(size != len(b"torn") for _name, size, *_ in sink.uploads)
+
+
+# ---- open holes: each test states the wanted behaviour and is expected to fail until its item in kit/OPUS_TODO.md
+# is done. strict=True turns an unexpected pass into a failure, so the marker cannot outlive the fix.
+
+@pytest.mark.xfail(strict=True, reason="OT-1: nothing ever removes a confirmed clip from the drop folder")
+def test_the_drop_folder_is_empty_again_after_release(tmp_path):
+    from lofbridge.adapters.folder import FolderSink
+    watch = tmp_path / "watch"
+    p, _store, *_ = build(tmp_path, {"BIG.MOV": 250_000}, sink=FolderSink(str(watch), trust_handover=True))
+    assert p.run_once().released == 1
+    assert [x.name for x in watch.iterdir()] == []  # RUNBOOK step 6; otherwise the Mac keeps a copy of every clip
+
+
+@pytest.mark.xfail(strict=True, reason="OT-2: a stop request during confirmation counts as a failure and re-uploads")
+def test_a_stop_request_during_confirmation_is_not_a_failure_and_keeps_the_clip_uploaded(tmp_path):
+    class StoppingSink(RecordingSink):
+        def confirm(self, ref, clip):
+            self.pipeline.request_stop()  # SIGTERM arrives while Ente is still taking the clip in
+            return False
+    sink = StoppingSink()
+    p, store, *_ = build(tmp_path, {"A.MOV": 50_000}, sink=sink)
+    sink.pipeline = p
+    p.run_once()
+    row = store.assets_in_state(A.PROCESSING, A.FAILED)[0]
+    assert (row.state, row.failures) == (A.PROCESSING, 0)
+    assert store.clips(row.asset_id)[0].state == C.UPLOADED  # SPEC 8: confirmed again, not uploaded again
+
+
+@pytest.mark.xfail(strict=True, reason="OT-3: clips of two sources with the same file name collide in the drop folder")
+def test_two_sources_with_the_same_file_name_both_reach_ente(tmp_path):
+    from lofbridge.adapters.folder import FolderSink
+    sink = FolderSink(str(tmp_path / "watch"), trust_handover=True)
+    p, _store, *_ = build(tmp_path, {"2021/IMG_0001.MOV": 250_000, "2022/IMG_0001.MOV": 260_000}, sink=sink)
+    rep = p.run_once()
+    assert (rep.released, rep.quarantined) == (2, 0)

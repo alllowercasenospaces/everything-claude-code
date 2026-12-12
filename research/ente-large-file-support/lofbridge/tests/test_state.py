@@ -200,3 +200,13 @@ def test_the_transition_tables_are_exactly_the_ones_in_the_specification():
         C.UPLOADED: {C.CUT, C.CONFIRMED, C.PENDING},
         C.CONFIRMED: {C.PURGED},
         C.PURGED: set()}
+
+
+@pytest.mark.xfail(strict=True, reason="OT-4: an asset with no clip rows passes the 'every clip confirmed' check")
+def test_an_asset_without_clips_can_never_be_confirmed_or_released(store):
+    store.upsert_asset("empty", "A.MOV", 1, "video")
+    store.set_asset_state("empty", A.FETCHED)
+    store.set_plan("empty", {"policy": "chunks", "clips": []}, [])
+    store.set_asset_state("empty", A.PROCESSING)
+    with pytest.raises(IllegalTransition):
+        store.set_asset_state("empty", A.CONFIRMED)  # nothing was uploaded, so nothing may be released
