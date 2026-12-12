@@ -40,6 +40,7 @@ def git(repo: Path, *args: str) -> tuple[int, str]:
 
 
 def changed_files(repo: Path) -> list[str]:
+    """Every path (relative to the git root) that differs from the last commit, anywhere in the checkout."""
     p = subprocess.run(["git", "status", "--porcelain=v1", "-z", "-uall"], cwd=repo, capture_output=True, text=True)
     parts = p.stdout.split("\0")
     files, i = [], 0
@@ -83,11 +84,14 @@ def build_prompt(brief: str, wp: dict, previous: str | None) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--repo", default=".")
+    ap.add_argument("--repo", default=".", help="the git checkout root")
+    ap.add_argument("--workdir", default=".", help="folder inside the checkout that holds lofbridge; "
+                    "work-package paths, test commands, --wp-file, --brief and --status-dir are relative to it")
+    ap.add_argument("--allow-dirty", action="store_true", help="skip the clean-tree check at the start")
     ap.add_argument("--wp-file", default="kit/workpackages.json")
     ap.add_argument("--brief", default="kit/BRIEF.md")
     ap.add_argument("--agent-cmd", default=os.environ.get("AGENT_CMD", ""),
-                    help="shell command; placeholders {prompt_file} and {repo}; it must edit files in the repo")
+                    help="shell command; placeholders {prompt_file}, {repo} and {work}; it must edit files in the work folder")
     ap.add_argument("--status-dir", default="STATUS")
     ap.add_argument("--branch", default="")
     ap.add_argument("--only", default="", help="comma-separated work package ids")
@@ -98,10 +102,25 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
 
     repo = Path(a.repo).resolve()
-    status_dir = repo / a.status_dir
-    status_dir.mkdir(exist_ok=True)
-    wps = json.loads((repo / a.wp_file).read_text())
-    brief = (repo / a.brief).read_text() if (repo / a.brief).exists() else ""
+    work = (repo / a.workdir).resolve()
+    if work != repo and repo not in work.parents:
+        print("--workdir must lie inside --repo", file=sys.stderr)
+        return 2
+    prefix = "" if work == repo else work.relative_to(repo).as_posix() + "/"
+
+    def rel(path: str) -> str:
+        return path[len(prefix):]
+
+    def is_status(path: str) -> bool:
+        return path.startswith(prefix) and rel(path).startswith(a.status_dir)
+
+    def allowed(path: str, wp: dict) -> bool:
+        """Inside the work folder and on the work package's edit list; anything else is a violation."""
+        return path.startswith(prefix) and permitted(rel(path), wp["edit_globs"])
+
+    status_dir = work / a.status_dir
+    wps = json.loads((work / a.wp_file).read_text())
+    brief = (work / a.brief).read_text() if (work / a.brief).exists() else ""
     only = {x for x in a.only.split(",") if x}
     summary_path = status_dir / "summary.json"
     summary: dict = json.loads(summary_path.read_text()) if summary_path.exists() else {}
@@ -109,8 +128,14 @@ def main(argv: list[str] | None = None) -> int:
         for wp in wps:
             print(wp["id"], wp["title"], "->", wp["test_cmd"])
         return 0
+    status_dir.mkdir(exist_ok=True)
     if not a.agent_cmd:
         print("no agent command: pass --agent-cmd or set AGENT_CMD", file=sys.stderr)
+        return 2
+    dirty = [f for f in changed_files(repo) if not is_status(f)]
+    if dirty and not a.allow_dirty:
+        print("the checkout has uncommitted changes; commit or stash them, or use a dedicated clone, because the "
+              "loop reverts every file it does not allow: " + ", ".join(dirty[:5]), file=sys.stderr)
         return 2
     if a.branch:
         if git(repo, "rev-parse", "--verify", a.branch)[0] == 0:
@@ -147,21 +172,22 @@ def main(argv: list[str] | None = None) -> int:
             record["iterations"] = n
             prompt_file = status_dir / f"{wid}.iter{n}.prompt.md"
             prompt_file.write_text(build_prompt(brief, wp, previous))
-            cmd = a.agent_cmd.format(prompt_file=shlex.quote(str(prompt_file)), repo=shlex.quote(str(repo)))
-            rc, out = run(cmd, repo, a.wp_timeout)
+            cmd = a.agent_cmd.format(prompt_file=shlex.quote(str(prompt_file)), repo=shlex.quote(str(repo)),
+                                     work=shlex.quote(str(work)))
+            rc, out = run(cmd, work, a.wp_timeout)
             (status_dir / f"{wid}.iter{n}.agent.log").write_text(out)
-            bad = [f for f in changed_files(repo) if not f.startswith(a.status_dir) and not permitted(f, wp["edit_globs"])]
+            bad = [f for f in changed_files(repo) if not is_status(f) and not allowed(f, wp)]
             for f in bad:
                 revert(repo, f)
             record["violations"] = sorted(set(record["violations"]) | set(bad))
-            trc, tout = run(wp["test_cmd"], repo, a.wp_timeout)
+            trc, tout = run(wp["test_cmd"], work, a.wp_timeout)
             regress = ""
             if trc == 0 and done:
-                rrc, rout = run(" && ".join(d["test_cmd"] for d in done), repo, a.wp_timeout)
+                rrc, rout = run(" && ".join(d["test_cmd"] for d in done), work, a.wp_timeout)
                 if rrc != 0:
                     trc, regress = 1, "A previously finished work package now fails:\n" + tail(rout)
             if trc == 0:
-                allowed_now = [f for f in changed_files(repo) if permitted(f, wp["edit_globs"])]
+                allowed_now = [f for f in changed_files(repo) if allowed(f, wp)]
                 if allowed_now:
                     git(repo, "add", "--", *allowed_now)
                     git(repo, "commit", "-m", f"feat(lofbridge): {wid} {wp['title']}")

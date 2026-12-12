@@ -93,3 +93,36 @@ def test_dry_run_lists_packages_without_calling_the_agent(tmp_path):
     repo = make_repo(tmp_path)
     p = subprocess.run([sys.executable, str(LOOP), "--repo", str(repo), "--dry-run"], capture_output=True, text=True)
     assert p.returncode == 0 and p.stdout.count("WP-") == 3
+
+
+def test_loop_works_inside_a_sub_folder_of_a_larger_checkout_and_refuses_a_dirty_tree(tmp_path):
+    outer = tmp_path / "outer"
+    outer.mkdir()
+    inner = make_repo(tmp_path)  # builds tmp_path/repo with its own git repo; move it under a parent checkout
+    (outer / "tools").mkdir()
+    inner.rename(outer / "tools" / "lofbridge")
+    # Drop the nested .git so that the outer folder becomes the one checkout.
+    subprocess.run(["rm", "-rf", str(outer / "tools" / "lofbridge" / ".git")], check=True)
+    (outer / "README.md").write_text("other project\n")
+    sh(outer, "git", "init", "-q", "-b", "main")
+    sh(outer, "git", "-c", "user.name=t", "-c", "user.email=t@t", "add", "-A")
+    sh(outer, "git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init")
+    work = outer / "tools" / "lofbridge"
+    script = {"WP-A": [{"src/m_a.py": "def f():\n    return 1\n", "../../README.md": "vandalised\n"}],
+              "WP-B": [{"src/m_b.py": "def f():\n    return 2\n"}], "WP-C": [{"src/m_c.py": "def f():\n    return 3\n"}]}
+    (tmp_path / "script.json").write_text(json.dumps(script))
+    env = {"MOCK_SCRIPT": str(tmp_path / "script.json"), "MOCK_COUNTER": str(tmp_path / "n"), "PATH": "/usr/bin:/bin"}
+    cmd = [sys.executable, str(LOOP), "--repo", str(outer), "--workdir", "tools/lofbridge",
+           "--agent-cmd", f"cd {{work}} && {sys.executable} mock_agent.py {{prompt_file}}"]
+    # a stray edit under the work folder blocks the start
+    (work / "src" / "m_a.py").write_text("# local edit\n")
+    refused = subprocess.run(cmd, capture_output=True, text=True, env=env)
+    assert refused.returncode == 2 and "uncommitted changes" in refused.stderr
+    sh(outer, "git", "checkout", "--", "tools/lofbridge/src/m_a.py")
+    ok = subprocess.run(cmd, capture_output=True, text=True, env=env)
+    assert ok.returncode == 0, ok.stdout + ok.stderr
+    summary = json.loads((work / "STATUS" / "summary.json").read_text())
+    assert {k: v["state"] for k, v in summary.items()} == {"WP-A": "done", "WP-B": "done", "WP-C": "done"}
+    assert "feat(lofbridge): WP-A module a" in sh(outer, "git", "log", "--format=%s")
+    assert (outer / "README.md").read_text() == "other project\n"  # an edit outside the work folder was reverted
+    assert "../../README.md" not in summary["WP-A"]["violations"] and "README.md" in summary["WP-A"]["violations"]
