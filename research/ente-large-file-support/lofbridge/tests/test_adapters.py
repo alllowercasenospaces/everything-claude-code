@@ -190,3 +190,14 @@ def test_folder_sink_never_replaces_a_different_file_that_holds_the_clips_name(t
         FolderSink(str(watch)).upload(clip, CLIP)
     assert other.read_bytes() == before and clip.exists()
     assert not list((tmp_path / "watch.staging").glob("*"))  # nothing was staged either
+
+
+@pytest.mark.parametrize("name", ["../../Pictures/IMG_1.MOV", "/abs/IMG_1.MOV", "sub/IMG_1.MOV", "..", ""])
+def test_command_source_refuses_a_file_name_that_carries_a_path(tmp_path, name):
+    """fetch writes {dest}/{filename} and release deletes that path, so a discover line must not steer it elsewhere."""
+    import json
+    listing = tmp_path / "discover.jsonl"
+    listing.write_text(json.dumps({"id": "a", "filename": name, "size": 1}) + "\n")
+    src = build_source({"type": "command", "discover": ["cat", str(listing)], "fetch": ["true"]})
+    with pytest.raises(AdapterError, match="bad line"):
+        list(src.discover())

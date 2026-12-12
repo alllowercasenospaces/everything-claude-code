@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -39,6 +40,11 @@ def main(argv=None) -> int:
     ap.add_argument("--osxphotos", default="osxphotos")
     ap.add_argument("--timeout", type=float, default=0, help="seconds; 0 means no limit (a 40 GB original takes about an hour)")
     a = ap.parse_args(argv)
+    # Both values become path parts below, and the stage folders are removed with rmtree: accept plain names only.
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", a.uuid) or a.filename in (".", "..") or not a.filename \
+            or "/" in a.filename or "\\" in a.filename:
+        print("--uuid must be a plain identifier and --filename a bare file name", file=sys.stderr)
+        return 2
     dest = Path(a.dest)
     dest.mkdir(parents=True, exist_ok=True)
     stage = dest / f".lofbridge-stage-{a.uuid}"

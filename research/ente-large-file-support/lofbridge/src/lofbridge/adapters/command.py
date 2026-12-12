@@ -43,6 +43,8 @@ class CommandSource:
                 continue
             try:
                 o = json.loads(line)
+                if not _plain_name(o["filename"]):  # fetch writes {dest}/{filename} and release deletes that path
+                    raise ValueError("filename must be a bare file name")
                 yield AssetRef(asset_id=str(o["id"]), filename=o["filename"], size_bytes=int(o["size"]),
                                kind=o.get("kind", "video"), created_at=o.get("created_at"), meta=o.get("meta", {}))
             except (ValueError, KeyError, TypeError) as e:
@@ -96,6 +98,12 @@ class CommandSink:
         if p.returncode == 2:
             raise IntegrityError((p.stderr or p.stdout or "integrity mismatch").strip()[-300:])
         raise AdapterError(f"confirm command failed ({p.returncode}): {(p.stderr or '').strip()[-300:]}")
+
+
+def _plain_name(name) -> bool:
+    """True for a bare file name: no folder part, so it cannot point outside the folder it is joined to."""
+    return isinstance(name, str) and name not in ("", ".", "..") and "/" not in name and "\\" not in name \
+        and "\0" not in name
 
 
 def _safe(s: str) -> str:

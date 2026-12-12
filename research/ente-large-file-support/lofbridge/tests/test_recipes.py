@@ -116,3 +116,16 @@ def test_fetch_refuses_flags_outside_the_allow_list(tmp_path):
         fetch.main(["--uuid", "U", "--filename", "a", "--dest", str(tmp_path), "--add-to-album", "x"])
     for bad in ("--add-to-album", "--delete", "--cleanup", "--post-command", "--update"):
         assert bad not in fetch.ALLOWED_FLAGS
+
+
+@pytest.mark.parametrize("uuid, filename", [("x/../../../victim", "a.MOV"), ("..", "a.MOV"), ("U1", "../a.MOV"),
+                                            ("U1", "/abs/a.MOV"), ("U1", "..")])
+def test_fetch_refuses_an_id_or_a_name_that_carries_a_path(tmp_path, uuid, filename):
+    """The stage folders are named after the id and removed with rmtree; the result is moved to DEST/FILENAME."""
+    victim = tmp_path / "victim"
+    victim.mkdir()
+    (victim / "keep.txt").write_text("keep")
+    tool = shim(tmp_path, "import sys\nsys.exit(0)\n")
+    dest = tmp_path / "scratch" / "source" / "x"
+    assert fetch.main(["--uuid", uuid, "--filename", filename, "--dest", str(dest), "--osxphotos", tool]) == 2
+    assert (victim / "keep.txt").read_text() == "keep" and not dest.exists()
