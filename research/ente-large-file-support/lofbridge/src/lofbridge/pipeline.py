@@ -347,7 +347,9 @@ class Pipeline:
     def _purge(self, row, crow) -> None:
         path = Path(crow.path or "")
         local = row.meta.get("local_path", "")
-        if crow.path and str(path) != local:  # a passthrough clip IS the source; release() decides its fate
+        # A passthrough clip IS the source; release() decides its fate. Whatever the records say, only a file inside
+        # lofbridge's own clip folder is ever deleted here.
+        if crow.path and str(path) != local and self.paths["scratch"] / "clips" in path.parents:
             path.unlink(missing_ok=True)
             with contextlib.suppress(OSError):
                 path.parent.rmdir()

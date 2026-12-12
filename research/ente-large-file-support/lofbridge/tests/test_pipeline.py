@@ -251,3 +251,22 @@ def test_an_asset_without_anything_to_report_has_no_notes(tmp_path):
     row = store.assets_in_state(A.RELEASED)[0]
     assert "notes" not in row.meta
     assert "notes" not in json.loads(next(p.paths["manifests"].glob("*.clipset.json")).read_text())
+
+
+def test_purge_never_deletes_a_file_outside_the_clip_folder_even_when_the_records_disagree(tmp_path):
+    """The original of a pass-through asset is its own clip. If the recorded paths ever differ in spelling (a symlink,
+    a trailing slash, an edited database), purge must still leave the original alone."""
+    from lofbridge.plan import passthrough_plan
+    p, store, _src, _sink, _e, root, _ = build(tmp_path, {"small.MOV": 500})
+    original = root / "small.MOV"
+    store.upsert_asset("x", "small.MOV", 500, "video")
+    store.update_meta("x", local_path=str(original.parent) + "/./small.MOV")  # same file, another spelling
+    store.set_asset_state("x", A.FETCHED)
+    store.set_plan("x", passthrough_plan(500).to_dict(), ["small.MOV"])
+    store.set_asset_state("x", A.PROCESSING)
+    store.set_clip_state("x", 1, C.CUT, bytes=500, sha256="s", path=str(original))
+    store.set_clip_state("x", 1, C.UPLOADED)
+    store.set_clip_state("x", 1, C.CONFIRMED)
+    assert store.get_asset("x").meta["local_path"] != store.clips("x")[0].path
+    p._purge(store.get_asset("x"), store.clips("x")[0])
+    assert original.exists() and store.clips("x")[0].state == C.PURGED
