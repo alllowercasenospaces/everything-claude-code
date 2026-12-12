@@ -70,6 +70,20 @@ def test_command_sink_maps_exit_codes(tmp_path):
     assert not isinstance(e.value, IntegrityError)
 
 
+def test_print_needs_only_the_file_and_judging_needs_a_name_and_an_album(tmp_path, capsys):
+    """RUNBOOK step 5 calibrates the hash with `--print --file CLIP` before any album or clip name exists."""
+    f = tmp_path / "c.mov"
+    f.write_bytes(b"clip")
+    assert main(["--print", "--file", str(f)]) == 0
+    assert json.loads(capsys.readouterr().out.splitlines()[-1]) == {"hash": H, "stored_size": 4 + 17}
+    listing = tmp_path / "l.json"
+    listing.write_text(json.dumps([{"id": 1, "name": "A.MOV", "hash": H, "sizeBytes": 22}]))
+    judge_args = ["--listing-json", str(listing), "--hash", H, "--size", "22"]
+    assert main([*judge_args, "--album", "Videos"]) == 3  # no --name: never "confirmed", never "not yet"
+    assert main([*judge_args, "--name", "A.MOV"]) == 3  # no --album
+    assert "need --name and --album" in capsys.readouterr().err
+
+
 def test_a_usage_error_or_a_broken_listing_is_exit_3_never_not_yet_or_mismatch(tmp_path, capsys):
     """Exit 1 means 'not yet' and exit 2 quarantines the asset as a mismatch; an error must be neither."""
     with pytest.raises(SystemExit) as e:  # argparse's own exit code for a bad option is 2

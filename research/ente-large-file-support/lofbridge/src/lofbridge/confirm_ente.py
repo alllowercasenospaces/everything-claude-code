@@ -78,11 +78,11 @@ def main(argv=None) -> int:
 
 def _main(argv=None) -> int:
     ap = _Parser(prog="lofbridge-confirm-ente", description=__doc__.split("\n")[0])
-    ap.add_argument("--name", required=True, help="the clip's file name as Ente shows it")
+    ap.add_argument("--name", help="the clip's file name as Ente shows it (not needed with --print)")
     ap.add_argument("--hash", dest="hash_b64", help="expected base64 BLAKE2b-512 (or use --file)")
     ap.add_argument("--size", type=int, help="expected stored size in bytes (or use --file)")
     ap.add_argument("--file", help="a local file to take the hash and size from (slow for big files)")
-    ap.add_argument("--album", required=True)
+    ap.add_argument("--album", help="the Ente album that holds the clip (not needed with --print)")
     ap.add_argument("--ente-cmd", nargs="+", default=DEFAULT_CMD, help="listing command; {album} is substituted")
     ap.add_argument("--print", action="store_true", help="print the expected hash and size for --file and exit")
     ap.add_argument("--listing-json", help="read the listing from this file instead of running the CLI (for tests)")
@@ -94,6 +94,9 @@ def _main(argv=None) -> int:
     if a.print:
         print(json.dumps({"hash": hash_b64, "stored_size": size}))
         return 0
+    if not a.name or not a.album:
+        print("need --name and --album (only --print works without them)", file=sys.stderr)
+        return 3
     if not hash_b64 or size is None:
         print("need --hash and --size, or --file", file=sys.stderr)
         return 3
