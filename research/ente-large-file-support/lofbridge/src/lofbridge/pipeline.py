@@ -39,7 +39,8 @@ class Quarantine(RuntimeError):
 
 
 class ConfirmTimeout(RuntimeError):
-    """The sink did not prove the upload within confirm.timeout_s. The clip is re-uploaded on the next run."""
+    """The sink did not prove the upload within confirm.timeout_s. The clip is handed over again on the next try; the
+    timeout counts against confirm.max_timeouts, not pipeline.max_failures."""
 
 
 class Locked(RuntimeError):
@@ -139,7 +140,9 @@ class Pipeline:
         back = self.cfg.pipeline.retry_backoff_s or (0,)
         for a in self.store.assets_in_state(S.FAILED):
             wait = back[min(max(a.failures, 1) - 1, len(back) - 1)]
-            if a.failures < self.cfg.pipeline.max_failures and self._now() - a.updated >= wait:
+            timeouts = int(a.meta.get("confirm_timeouts", 0))  # each timeout also counts in a.failures, the full record
+            within = a.failures - timeouts < self.cfg.pipeline.max_failures and timeouts < self.cfg.confirm.max_timeouts
+            if within and self._now() - a.updated >= wait:
                 self.store.retry(a.asset_id)
                 ids.append(a.asset_id)
         return ids
@@ -176,7 +179,11 @@ class Pipeline:
             raise
         except (Quarantine, IntegrityError) as e:
             self._fail(aid, e, quarantine=True)
-        except (AdapterError, SplitError, ProbeError, ConfirmTimeout, OSError) as e:
+        except ConfirmTimeout as e:
+            n = int(self.store.get_asset(aid).meta.get("confirm_timeouts", 0)) + 1
+            self.store.update_meta(aid, confirm_timeouts=n)
+            self._fail(aid, e)
+        except (AdapterError, SplitError, ProbeError, OSError) as e:
             self._fail(aid, e)
         except Exception as e:  # a bug must not stop the batch; the event log keeps the traceback text
             log.exception("unexpected error for %s", aid)
@@ -347,9 +354,17 @@ class Pipeline:
             if self.sink.confirm(crow.upload_ref or "", meta):
                 self.store.set_clip_state(row.asset_id, crow.index, C.CONFIRMED)
                 return
-            if self._now() >= deadline or self.stop_requested():
-                self.store.set_clip_state(row.asset_id, crow.index, C.CUT)  # upload again on the next run
-                raise ConfirmTimeout(f"clip {crow.index} of {crow.count} was not confirmed in {self.cfg.confirm.timeout_s:.0f} s")
+            if self.stop_requested():  # not a failure: the clip stays UPLOADED and is confirmed again on the next run
+                self.store.log(row.asset_id, "note", f"clip {crow.index}: stop requested while waiting for confirmation")
+                return
+            if self._now() >= deadline:
+                said = " ".join((getattr(self.sink, "last_answer", "") or "").split())[-300:]
+                if said:
+                    self.store.log(row.asset_id, "note", f"clip {crow.index}: the confirm command last said: {said}")
+                self.store.set_clip_state(row.asset_id, crow.index, C.CUT)  # hand it over again on the next try
+                raise ConfirmTimeout(f"clip {crow.index} of {crow.count} was not confirmed in "
+                                     f"{self.cfg.confirm.timeout_s:.0f} s" + (f"; the confirm command last said: {said}"
+                                                                              if said else ""))
             self._sleep(self.cfg.confirm.poll_s)
 
     def _purge(self, row, crow) -> None:

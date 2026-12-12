@@ -217,9 +217,22 @@ PENDING or CUT to be cut or uploaded again, and PURGED is reachable only from CO
 with a timestamp. [`tests/test_state.py`]
 
 **Resume rules.** On a new run: PROCESSING assets resume first, then PLANNED, CONFIRMED, FETCHED, DISCOVERED, then
-FAILED assets whose backoff has elapsed and whose failure count is below `max_failures`. A clip in UPLOADED is
+FAILED assets whose backoff has elapsed and that are within both budgets. A clip in UPLOADED is
 confirmed again, not uploaded again. A clip in CUT whose file is missing or changed is cut again. Re-discovering an
 asset never changes its state or its backoff timer. [`test_rediscovery_does_not_touch_the_updated_stamp`]
+
+**Failure budgets.** Every move to FAILED adds one to the asset's failure count. A confirmation wait that runs out
+(`confirm.timeout_s`) also adds one to its timeout count, sends the clip back to CUT (a folder sink finds the drop file
+in place and does not write it again) and logs the confirm command's last output. An asset is retried by itself while
+its other failures (failures minus timeouts) stay below `pipeline.max_failures` and its timeouts stay below
+`confirm.max_timeouts`; past either, it waits for `lofbridge retry`. A slow upload line therefore costs waits, not the
+failure budget, and the wait stays bounded: at most `max_timeouts × timeout_s` plus the backoffs.
+[`test_a_slow_upload_with_more_timeouts_than_max_failures_is_released_without_a_manual_retry`,
+`test_other_failures_still_use_the_failure_budget`, `test_an_asset_that_keeps_failing_waits_for_a_manual_retry`]
+
+**Stop.** A stop request (`lofbridge stop`, SIGTERM) during a confirmation wait is not a failure: the clip stays
+UPLOADED, the asset stays PROCESSING, and the next run confirms it again.
+[`test_a_stop_request_during_confirmation_is_not_a_failure_and_keeps_the_clip_uploaded`]
 
 **Purge order.** A CONFIRMED clip is purged in three steps: the sink withdraws its copy, lofbridge deletes its scratch
 clip, then the clip becomes PURGED. Each step is safe to repeat, so a crash between two of them resumes at the first
@@ -241,6 +254,9 @@ passed the quota check; that does not prove the ciphertext decrypts. [V] The con
    it cannot read is exit 3, never 1 or 2.
    [`test_a_usage_error_or_a_broken_listing_is_exit_3_never_not_yet_or_mismatch`]
 4. A name with a different hash or size is exit 2: the asset is QUARANTINED and nothing is purged.
+5. Exit 1 ("not yet") keeps the wait going. When the wait times out, the command's last output goes to the event log and
+   to the asset's last error, so a command that cannot even start (Python exits 1 when it cannot import lofbridge)
+   shows why. [`test_the_confirm_commands_last_answer_reaches_the_event_log_after_a_timeout`]
 
 Calibrate once on a test file before trusting step 3 (RUNBOOK step 5). A spot-check by downloading a clip and
 re-hashing it proves the ciphertext decrypts; do it for the first clip of each source in a first run. [I]
@@ -318,8 +334,9 @@ All keys are optional in a user file. A misspelled key is an error that suggests
 | `pipeline.include_photos` | `True` | Upload photos unchanged along with videos. |
 | `pipeline.require_size_match` | `True` | A fetched file must have the size the source announced. |
 | `confirm.required` | `True` | False lets an upload count as confirmed without proof. Unsafe. |
-| `confirm.timeout_s` | `3600.0` | How long to wait for confirmation before the asset fails and retries. |
+| `confirm.timeout_s` | `3600.0` | How long one confirmation wait lasts before the asset fails and retries after its backoff. |
 | `confirm.poll_s` | `30.0` | Seconds between confirmation checks. |
+| `confirm.max_timeouts` | `24` | Confirmation waits that may time out before the asset waits for `lofbridge retry`. Not counted in `pipeline.max_failures`. |
 | `macos.label` | `local.lofbridge` | LaunchAgent label. |
 | `macos.start_interval_s` | `900` | Seconds between LaunchAgent starts. |
 | `macos.keep_awake` | `True` | Wrap the run in `caffeinate`. |
@@ -349,7 +366,7 @@ Profiles (set these keys together):
 | F3 | HDR or Dolby Vision signalling lost | clip plays as SDR | check C7 | quarantine; report the `ffprobe` output |
 | F4 | scratch disk fills | cuts fail mid-way | guard S7 | stop the run; resume after space returns |
 | F5 | crash or reboot mid-run | partial state | state machine S5 | resume; confirmed clips are not repeated |
-| F6 | confirmation cannot reach the server | asset waits | `confirm.timeout_s` | FAILED with backoff; clip kept; fix reach, then retry |
+| F6 | confirmation cannot reach the server, the upload line is slow, or the confirm command cannot start | asset waits | `confirm.timeout_s`; the command's last output in the event log | FAILED with backoff, counted against `confirm.max_timeouts`; clip kept; fix reach, then retry |
 | F7 | a rewritten drop file | duplicate upload | S6 | the sink never rewrites a file in place |
 | F8 | hash or size formula differs from Ente's | confirmation never matches | RUNBOOK step 5 calibration | stop; investigate before any batch |
 | F9 | iCloud sign-in expires (about two months) [A] | the source fails | source error | FAILED; sign in again from Terminal |

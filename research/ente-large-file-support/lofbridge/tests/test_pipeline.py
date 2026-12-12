@@ -212,7 +212,9 @@ def test_an_integrity_mismatch_quarantines_the_asset_and_keeps_every_file(tmp_pa
 
 def test_an_asset_that_keeps_failing_waits_for_a_manual_retry(tmp_path):
     clock = Clock()
-    cfg = make_cfg(tmp_path, pipeline=PipelineConfig(batch_size=0, max_failures=2, retry_backoff_s=(1,)))
+    # Confirmation timeouts have a budget of their own (OT-2); here both budgets are 2.
+    cfg = make_cfg(tmp_path, pipeline=PipelineConfig(batch_size=0, max_failures=2, retry_backoff_s=(1,)),
+                   confirm=ConfirmConfig(required=True, timeout_s=50.0, poll_s=10.0, max_timeouts=2))
     p, store, *_ = build(tmp_path, {"BIG.MOV": 250_000}, sink=RecordingSink(confirms=(False,)), cfg=cfg, clock=clock)
     p.run_once()  # failure 1
     clock.t += 5
@@ -361,10 +363,8 @@ def test_the_disk_guard_counts_the_drop_copy_on_the_scratch_volume(tmp_path, mon
     assert p.run_once().released == 1
 
 
-# ---- open holes: each test states the wanted behaviour and is expected to fail until its item in kit/OPUS_TODO.md
-# is done. strict=True turns an unexpected pass into a failure, so the marker cannot outlive the fix.
+# ---- OT-2: a stop, a slow upload line and a broken confirm command
 
-@pytest.mark.xfail(strict=True, reason="OT-2: a stop request during confirmation counts as a failure and re-uploads")
 def test_a_stop_request_during_confirmation_is_not_a_failure_and_keeps_the_clip_uploaded(tmp_path):
     class StoppingSink(RecordingSink):
         def confirm(self, ref, clip):
@@ -378,6 +378,47 @@ def test_a_stop_request_during_confirmation_is_not_a_failure_and_keeps_the_clip_
     assert (row.state, row.failures) == (A.PROCESSING, 0)
     assert store.clips(row.asset_id)[0].state == C.UPLOADED  # SPEC 8: confirmed again, not uploaded again
 
+
+def test_a_slow_upload_with_more_timeouts_than_max_failures_is_released_without_a_manual_retry(tmp_path):
+    clock = Clock()
+    polls = 6  # timeout_s 50 with poll_s 10: six answers per wait
+    sink = RecordingSink(confirms=(False,) * (5 * polls) + (True,))  # five whole waits time out, then Ente has it
+    p, store, *_ = build(tmp_path, {"A.MOV": 50_000}, sink=sink, clock=clock)
+    for _ in range(10):
+        p.run_once()
+        clock.t += 10_000
+    row = store.assets_in_state(A.RELEASED)[0]
+    assert row.meta["confirm_timeouts"] == 5 and row.failures == 5 > p.cfg.pipeline.max_failures
+
+
+def test_other_failures_still_use_the_failure_budget(tmp_path):
+    from lofbridge.adapters.base import AdapterError
+    clock = Clock()
+    sink = RecordingSink()
+    sink.fail_confirm_with = AdapterError("confirm command failed (3): cannot read the listing")
+    p, store, *_ = build(tmp_path, {"A.MOV": 50_000}, sink=sink, clock=clock)
+    for _ in range(5):
+        p.run_once()
+        clock.t += 10_000
+    row = store.assets_in_state(A.FAILED)[0]
+    assert row.failures == p.cfg.pipeline.max_failures and "confirm_timeouts" not in row.meta
+
+
+def test_the_confirm_commands_last_answer_reaches_the_event_log_after_a_timeout(tmp_path):
+    import sys
+    from lofbridge.adapters.folder import FolderSink
+    script = tmp_path / "confirm.py"
+    script.write_text("import sys; print('No module named lofbridge', file=sys.stderr); sys.exit(1)")
+    sink = FolderSink(str(tmp_path / "watch"), confirm_cmd=[sys.executable, str(script)])
+    p, store, *_ = build(tmp_path, {"A.MOV": 5_000}, sink=sink)
+    p.run_once()
+    row = store.assets_in_state(A.FAILED)[0]
+    assert any("No module named lofbridge" in e.detail for e in store.events(row.asset_id) if e.kind == "note")
+    assert "No module named lofbridge" in row.last_error  # `lofbridge status` shows it too
+
+
+# ---- open holes: each test states the wanted behaviour and is expected to fail until its item in kit/OPUS_TODO.md
+# is done. strict=True turns an unexpected pass into a failure, so the marker cannot outlive the fix.
 
 @pytest.mark.xfail(strict=True, reason="OT-3: clips of two sources with the same file name collide in the drop folder")
 def test_two_sources_with_the_same_file_name_both_reach_ente(tmp_path):

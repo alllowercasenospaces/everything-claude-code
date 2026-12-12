@@ -118,6 +118,7 @@ class FolderSink:
         self.staging = Path(staging_dir).expanduser() if staging_dir else self.dest.with_name(self.dest.name + ".staging")
         self.mode, self.confirm_cmd, self.trust, self.confirm_timeout = mode, confirm_cmd, trust_handover, confirm_timeout_s
         self.can_confirm = bool(confirm_cmd) or trust_handover
+        self.last_answer = ""  # what the confirm command printed last time; logged when a wait times out
 
     def upload(self, path: Path, clip: ClipMeta) -> str:
         self.dest.mkdir(parents=True, exist_ok=True)
@@ -172,6 +173,7 @@ class FolderSink:
     def confirm(self, ref: str, clip: ClipMeta) -> bool:
         if self.confirm_cmd:
             p = run_command(self.confirm_cmd, _clip_values(ref, clip), timeout=self.confirm_timeout)
+            self.last_answer = ((p.stdout or "") + " " + (p.stderr or "")).strip()[-300:]
             if p.returncode == 0:
                 return True
             if p.returncode == 1:

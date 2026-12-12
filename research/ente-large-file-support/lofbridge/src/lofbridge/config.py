@@ -82,6 +82,7 @@ class ConfirmConfig:
     required: bool = True  # False lets a clip count as confirmed once uploaded. Unsafe: see SPEC.md section 9.
     timeout_s: float = 3600.0
     poll_s: float = 30.0
+    max_timeouts: int = 24  # confirmation waits that may time out; a budget of its own, apart from max_failures
 
 
 @dataclass(frozen=True)

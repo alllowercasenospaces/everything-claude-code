@@ -80,6 +80,7 @@ class CommandSink:
         self.timeout, self.confirm_timeout, self.env = timeout_s, confirm_timeout_s, env
         self.can_confirm = bool(confirm) or trust_handover
         self.trust = trust_handover and not confirm
+        self.last_answer = ""  # what the confirm command printed last time; logged when a wait times out
 
     def upload(self, path: Path, clip: ClipMeta) -> str:
         p = run_command(self.upload_cmd, {**_clip_values(str(path), clip), "path": str(path)}, timeout=self.timeout, env=self.env)
@@ -92,6 +93,7 @@ class CommandSink:
         if not self.confirm_cmd:
             return self.trust  # UNSAFE when True: exit 0 from upload proves delivery, not storage
         p = run_command(self.confirm_cmd, _clip_values(ref, clip), timeout=self.confirm_timeout, env=self.env)
+        self.last_answer = ((p.stdout or "") + " " + (p.stderr or "")).strip()[-300:]
         if p.returncode == 0:
             return True
         if p.returncode == 1:

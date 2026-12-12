@@ -53,8 +53,9 @@ pipeline:
 
 confirm:
   required: true                        # false lets an upload count as confirmed unconfirmed. Unsafe. See SPEC.md section 9.
-  timeout_s: 3600
+  timeout_s: 3600                       # one wait; a timeout sends the asset to FAILED with backoff, then it waits again
   poll_s: 30
+  max_timeouts: 24                      # waits that may time out before the asset needs `lofbridge retry`; not counted in max_failures
 
 source:                          # where originals come from: folder or command. See SPEC.md section 7.
   type: folder
