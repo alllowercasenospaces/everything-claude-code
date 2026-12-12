@@ -161,6 +161,7 @@ class Sink:                   # where clips go
     can_confirm: bool
     def upload(self, path, clip) -> str             # hand over; returns an opaque reference
     def confirm(self, ref, clip) -> bool            # True only when Ente verifiably holds the clip
+    def withdraw(self, ref, clip, keep) -> None     # optional; after CONFIRMED only: remove what upload left
 ```
 
 **Folder source.** Scans a directory for media; skips hidden files, `.partial`, `.part`, `.icloud` placeholders and
@@ -174,8 +175,12 @@ if the file's size still equals the size announced at discovery.
 partial file; never rewrites a file already in place. A file of another size under the clip's name is an integrity
 error: the asset is QUARANTINED and the file stays as it is
 [`test_folder_sink_never_replaces_a_different_file_that_holds_the_clips_name`]. `confirm_cmd` answers confirmation;
-`trust_handover: true` accepts presence in the folder as proof and is unsafe. The sink never removes a clip from the
-drop folder, not even after confirmation; see section 11.
+`trust_handover: true` accepts presence in the folder as proof and is unsafe. Once a clip is CONFIRMED, `withdraw`
+deletes `dest/<clip name>`, but only when that file still has the clip's size and is not a path the pipeline asked it
+to keep (the original, or lofbridge's own clip file); a file that is already gone is not an error. The desktop app
+then moves the stored file from its album to Uncategorized (F13), which is why the album listing must confirm first.
+[`test_the_drop_folder_is_empty_again_after_release`, `test_a_drop_file_stays_while_its_clip_is_not_confirmed`,
+`test_folder_sink_withdraws_only_a_drop_file_that_still_has_the_clips_size`]
 
 **Command adapters.** The owner binds any tool with argument lists. Placeholders: `{id}`, `{filename}`, `{dest}`,
 `{size}`, `{path}` for sources; `{ref}`, `{path}`, `{name}`, `{original_name}`, `{asset_id}`, `{sha256}`, `{blake2b}`,
@@ -183,7 +188,9 @@ drop folder, not even after confirmation; see section 11.
 `discover` prints one JSON object per line: `{"id", "filename", "size", "kind", "created_at", "meta"}`. `fetch` writes
 `{dest}/{filename}`; `filename` must be a bare file name, and a line that carries a folder part is refused
 [`test_command_source_refuses_a_file_name_that_carries_a_path`]. A confirm command exits 0 confirmed, 1 not yet,
-2 mismatch (a human must look), other: error.
+2 mismatch (a human must look), other: error. A command sink removes nothing by itself after confirmation, because
+lofbridge cannot know what an upload command left behind; an optional `withdraw` command (same placeholders, exit 0
+or an error) runs once the clip is CONFIRMED. [`test_command_sink_withdraws_only_through_its_own_optional_command`]
 
 **Recipes.** `lofbridge.recipes.osxphotos_discover` lists the videos at or above a size from the Photos library, and
 `lofbridge.recipes.osxphotos_fetch` exports one asset through PhotoKit. Both build their argument lists from an allow-list
@@ -213,6 +220,11 @@ with a timestamp. [`tests/test_state.py`]
 FAILED assets whose backoff has elapsed and whose failure count is below `max_failures`. A clip in UPLOADED is
 confirmed again, not uploaded again. A clip in CUT whose file is missing or changed is cut again. Re-discovering an
 asset never changes its state or its backoff timer. [`test_rediscovery_does_not_touch_the_updated_stamp`]
+
+**Purge order.** A CONFIRMED clip is purged in three steps: the sink withdraws its copy, lofbridge deletes its scratch
+clip, then the clip becomes PURGED. Each step is safe to repeat, so a crash between two of them resumes at the first
+step without error. Purge refuses a clip that is not CONFIRMED.
+[`test_withdraw_comes_before_the_scratch_delete_and_a_crash_between_them_resumes`]
 
 **Streaming.** Each clip is cut, uploaded, confirmed and purged before the next is cut, so scratch holds the source
 plus one clip.
@@ -260,10 +272,11 @@ The pipeline requires `need + reserve_bytes` free before every fetch and `1.05 Ã
 before every cut. A 50 GB source needs about 60 GB of scratch, and with the default reserve of 30 GB the guard wants
 90 GB free before the fetch. One asset is processed at a time; `batch_size` limits assets per run.
 
-Two things use disk space that this guard does not count. A folder sink in `copy` mode writes a second copy of each
-clip into the drop folder, and nothing removes it after confirmation, so the drop folder grows by the size of every
-clip until you clear it by hand [`test_the_drop_folder_is_empty_again_after_release`, expected to fail until item OT-1
-of `kit/OPUS_TODO.md` is done]. A `prepare_cmd` downloads before any check runs.
+A folder sink in `copy` or `move` mode writes a second copy of each clip into the drop folder and withdraws it once the
+clip is confirmed. When the drop folder lies on the same device as scratch (same `st_dev`), the guard counts that copy:
+`M` more before the fetch (`B` for a PASSTHROUGH source) and twice the clip estimate before a cut. A `hardlink` sink
+costs no second copy. [`test_the_disk_guard_counts_the_drop_copy_on_the_scratch_volume`] A `prepare_cmd` downloads
+before any check runs.
 
 ## 12. Parameters
 

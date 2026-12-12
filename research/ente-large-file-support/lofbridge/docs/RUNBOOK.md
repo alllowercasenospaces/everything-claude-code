@@ -99,13 +99,12 @@ lofbridge status        --config ~/.lofbridge/config.yaml
 ```
 
 **Check.** `status` shows every asset as `RELEASED`, the originals are untouched (or moved to `done_dir`), the scratch
-folder holds no clip, and `~/.lofbridge/manifests/` holds one manifest per asset.
+folder holds no clip, the watch folder is empty again, and `~/.lofbridge/manifests/` holds one manifest per asset.
 
-**Clear the watch folder by hand.** lofbridge deletes its own scratch copy of a clip after confirmation, but it does
-not yet remove the copy in the watch folder (item OT-1 in `kit/OPUS_TODO.md`). That folder keeps every clip, so on a
-small disk a long batch ends with `no room`. Delete the clips of an asset from the watch folder once `status` shows
-it as `RELEASED`. The app then moves those files out of their album into Uncategorized [V]; add them to an album by
-name if you want them grouped.
+**The watch folder empties itself.** Once Ente's album listing confirms a clip, lofbridge deletes the clip's copy in
+the watch folder, then its own scratch copy, before it cuts the next clip. It deletes a watched file only if that file
+still has the clip's size. The desktop app then moves the stored file out of its album into Uncategorized [V]; add
+the clips to an album by name if you want them grouped. A clip that is not confirmed stays in the watch folder.
 
 ## 7. Run it unattended
 

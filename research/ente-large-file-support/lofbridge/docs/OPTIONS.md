@@ -95,8 +95,9 @@ One terabyte of oversize videos (twenty such files) takes about 12 to 15 hours a
 takes one file per start and starts every 15 minutes, which adds up to 15 minutes of waiting per file.
 
 Scratch need stays near the source size plus one clip: about 60 GB for a 50 GB video. The disk guard also keeps
-`disk.reserve_bytes` (30 GB) free, so it wants 90 GB free before it fetches that video. The folder the desktop app
-watches is not counted and is not cleared: it keeps a copy of every clip until you delete it (RUNBOOK step 6).
+`disk.reserve_bytes` (30 GB) free, so it wants 90 GB free before it fetches that video. When the folder the desktop
+app watches lies on the same disk, the guard counts the copy of the clip there too (about 100 GB free for that video),
+and lofbridge deletes that copy once Ente confirmed the clip.
 
 ## Recommended order for tonight
 

@@ -1,6 +1,8 @@
 """The whole chain on real media: originals folder, real ffmpeg, drop folder, a stand-in for Ente's album listing,
-confirmation by name, hash and stored size, release; then the video is rebuilt from the drop folder and compared."""
+confirmation by name, hash and stored size, withdrawal from the drop folder, release; then the video is rebuilt from
+copies of the clips taken just before they left the drop folder, and compared."""
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -56,13 +58,23 @@ def test_original_to_confirmed_clips_to_an_identical_rebuild(tmp_path, monkeypat
         "confirm": {"required": True, "timeout_s": 120, "poll_s": 0.2},
     })
     store = StateStore(":memory:")
-    pipeline = Pipeline(cfg, store, build_source(cfg.source), build_sink(cfg.sink), FfmpegEngine(cfg))
+    sink = build_sink(cfg.sink)
+    saved = tmp_path / "saved"  # what Ente holds: each clip as it was when the confirmation passed
+    saved.mkdir()
+    withdraw = sink.withdraw
+
+    def save_then_withdraw(ref, clip, *, keep=()):
+        shutil.copy2(watch / clip.filename, saved / clip.filename)
+        withdraw(ref, clip, keep=keep)
+    sink.withdraw = save_then_withdraw
+    pipeline = Pipeline(cfg, store, build_source(cfg.source), sink, FfmpegEngine(cfg))
 
     report = pipeline.run_once()
 
     assert (report.released, report.failed, report.quarantined) == (1, 0, 0), store.summary()
     row = store.assets_in_state(A.RELEASED)[0]
-    clips = sorted(watch.glob("IMG_0001.part*.MOV"))
+    assert list(watch.iterdir()) == []  # every clip left the drop folder once Ente confirmed it
+    clips = sorted(saved.glob("IMG_0001.part*.MOV"))
     assert len(clips) >= 3 and [c.name for c in clips] == [c.filename for c in store.clips(row.asset_id)]
     assert all(c.stat().st_size < cfg.policy.clip_max_bytes for c in clips)
     assert not list(pipeline.paths["scratch"].rglob("*.MOV"))  # every clip was purged after confirmation
@@ -73,6 +85,6 @@ def test_original_to_confirmed_clips_to_an_identical_rebuild(tmp_path, monkeypat
 
     capsys.readouterr()
     rebuilt = tmp_path / "REBUILT.MOV"
-    assert main(["join", str(manifest_file), "--dir", str(watch), "--out", str(rebuilt), "--compare",
+    assert main(["join", str(manifest_file), "--dir", str(saved), "--out", str(rebuilt), "--compare",
                  str(done / "IMG_0001.MOV")]) == 0
     assert "every packet equals the source" in capsys.readouterr().out

@@ -198,6 +198,23 @@ MUTANTS: tuple[Mutant, ...] = (
            "    required: bool = True  #", "    required: bool = False  #", ("tests/test_config.py", PIPE)),
     Mutant("C2", "a fetched file of the wrong size is accepted by default", "config.py",
            "    require_size_match: bool = True", "    require_size_match: bool = False", ("tests/test_config.py", PIPE)),
+    Mutant("W1", "the drop file is removed straight after the upload, before Ente confirmed the clip", "pipeline.py",
+           '        self.store.set_clip_state(row.asset_id, crow.index, C.UPLOADED, upload_ref=ref or "")',
+           '        self.sink.withdraw(ref or "", self._clip_meta(row, crow))\n'
+           '        self.store.set_clip_state(row.asset_id, crow.index, C.UPLOADED, upload_ref=ref or "")', (PIPE,)),
+    Mutant("W2", "purge runs for a clip that is not CONFIRMED", "pipeline.py",
+           "        if crow.state != C.CONFIRMED:", "        if False:", (PIPE,)),
+    Mutant("W3", "the folder sink withdraws a drop file whose size differs from the clip's", "adapters/folder.py",
+           "        if final.is_file() and st.st_size == clip.bytes:", "        if final.is_file():",
+           ("tests/test_adapters.py",)),
+    Mutant("W4", "the folder sink withdraws a path it was told to keep (the original)", "adapters/folder.py",
+           "        if any(final.resolve() == Path(k).resolve() for k in keep):", "        if False:",
+           ("tests/test_adapters.py",)),
+    Mutant("W5", "the disk guard ignores the drop copy on the scratch volume", "pipeline.py",
+           '        return nbytes if copies_onto is not None and copies_onto(self.paths["scratch"]) else 0',
+           "        return 0", (PIPE,)),
+    Mutant("W6", "the scratch clip is purged but the drop copy is never withdrawn", "pipeline.py",
+           "        if withdraw is not None:\n            withdraw(", "        if False:\n            withdraw(", (PIPE,)),
 )
 
 # Not mutated on purpose: the ".icloud" suffix test in FolderSource.discover is redundant with the extension filter

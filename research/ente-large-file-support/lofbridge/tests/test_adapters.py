@@ -210,3 +210,40 @@ def test_done_dir_inside_the_source_folder_is_refused(tmp_path):
         with pytest.raises(AdapterError, match="inside the source folder"):
             FolderSource(str(root), release="move", done_dir=str(bad))
     FolderSource(str(root), release="move", done_dir=str(tmp_path / "done"))
+
+
+def test_folder_sink_withdraws_only_a_drop_file_that_still_has_the_clips_size(tmp_path):
+    watch = tmp_path / "watch"
+    clip = write_file(tmp_path / "scratch" / "X.part01of02.MOV", 10)
+    sink = FolderSink(str(watch))
+    sink.upload(clip, CLIP)
+    sink.withdraw("ref", CLIP)
+    assert not (watch / CLIP.filename).exists() and clip.exists()  # the scratch clip is the pipeline's to delete
+    sink.withdraw("ref", CLIP)  # already gone: a resume after a crash, not an error
+    other = write_file(watch / CLIP.filename, 33)  # a file of another size under the clip's name
+    sink.withdraw("ref", CLIP)
+    assert other.stat().st_size == 33
+
+
+def test_folder_sink_never_withdraws_a_path_it_was_told_to_keep(tmp_path):
+    """If the drop folder were the source folder, the drop 'copy' of a pass-through clip would be the original."""
+    original = write_file(tmp_path / "in" / CLIP.filename, 10)
+    FolderSink(str(tmp_path / "in")).withdraw("ref", CLIP, keep=(str(tmp_path / "in" / "." / CLIP.filename),))
+    assert original.exists()
+
+
+def test_folder_sink_reports_a_second_copy_on_the_same_volume_unless_it_hard_links(tmp_path):
+    assert FolderSink(str(tmp_path / "watch")).copies_onto(tmp_path / "scratch") is True
+    assert FolderSink(str(tmp_path / "watch"), mode="hardlink").copies_onto(tmp_path / "scratch") is False
+
+
+def test_command_sink_withdraws_only_through_its_own_optional_command(tmp_path):
+    marker = tmp_path / "withdrawn"
+    py = sys.executable
+    build_sink({"type": "command", "upload": ["true"], "confirm": ["true"]}).withdraw("ref", CLIP)  # nothing to run
+    sink = build_sink({"type": "command", "upload": ["true"], "confirm": ["true"],
+                       "withdraw": [py, "-c", f"open({str(marker)!r},'w').write('{{name}}')"]})
+    sink.withdraw("ref", CLIP)
+    assert marker.read_text() == CLIP.filename
+    with pytest.raises(AdapterError, match="withdraw command failed"):
+        build_sink({"type": "command", "upload": ["true"], "withdraw": ["false"]}).withdraw("ref", CLIP)

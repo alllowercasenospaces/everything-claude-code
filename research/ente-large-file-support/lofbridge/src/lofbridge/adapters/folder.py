@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import os
 import shutil
 import time
@@ -144,6 +145,30 @@ class FolderSink:
             tmp.unlink(missing_ok=True)
         return str(final)
 
+    def withdraw(self, ref: str, clip: ClipMeta, *, keep: tuple[str, ...] = ()) -> None:
+        """Remove the clip's copy from the drop folder once Ente confirmed it. Only a file that still has the clip's size
+        is removed, and never a path in `keep`. A file that is already gone is fine (a resume after a crash)."""
+        final = self.dest / clip.filename
+        if any(final.resolve() == Path(k).resolve() for k in keep):
+            logging.getLogger("lofbridge").warning("%s is the original itself; left in place", final)
+            return
+        try:
+            st = final.stat()
+        except FileNotFoundError:
+            return
+        if final.is_file() and st.st_size == clip.bytes:
+            final.unlink()
+        else:
+            logging.getLogger("lofbridge").warning("%s is not this clip (%d bytes expected); left in place",
+                                                   final, clip.bytes)
+
+    def copies_onto(self, path: Path) -> bool:
+        """True when upload() writes a second full copy on the file system that holds `path` (the disk guard counts it).
+        A hard link on the same file system costs no space."""
+        if self.mode == "hardlink":
+            return False
+        return _device(self.dest) == _device(Path(path))
+
     def confirm(self, ref: str, clip: ClipMeta) -> bool:
         if self.confirm_cmd:
             p = run_command(self.confirm_cmd, _clip_values(ref, clip), timeout=self.confirm_timeout)
@@ -157,6 +182,16 @@ class FolderSink:
         if self.trust:  # UNSAFE: the file reached the drop folder, which proves nothing about Ente
             return Path(ref).is_file() and Path(ref).stat().st_size == clip.bytes
         return False
+
+
+def _device(path: Path) -> int | None:
+    """st_dev of the path, or of its nearest folder that exists."""
+    for p in (path, *path.parents):
+        try:
+            return os.stat(p).st_dev
+        except OSError:
+            continue
+    return None
 
 
 def _clip_values(ref: str, c: ClipMeta) -> dict:

@@ -73,6 +73,10 @@ class Sink(Protocol):
     def confirm(self, ref: str, clip: ClipMeta) -> bool:
         """True only when Ente verifiably holds the clip. False means not yet."""
 
+    def withdraw(self, ref: str, clip: ClipMeta, *, keep: tuple[str, ...] = ()) -> None:
+        """Optional. Called once the clip is CONFIRMED, never before: remove what upload() left behind (the copy in a
+        watched folder). Must never touch a path in `keep` (the original and lofbridge's own clip file)."""
+
 
 def run_command(template: list[str], values: dict, *, timeout: float | None = None, env: dict | None = None,
                 cwd: str | None = None) -> subprocess.CompletedProcess:

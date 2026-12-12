@@ -73,9 +73,10 @@ class CommandSource:
 class CommandSink:
     can_confirm = True
 
-    def __init__(self, *, upload: list[str], confirm: list[str] | None = None, timeout_s: float = 6 * 3600,
-                 confirm_timeout_s: float = 300, env: dict | None = None, trust_handover: bool = False) -> None:
-        self.upload_cmd, self.confirm_cmd = upload, confirm
+    def __init__(self, *, upload: list[str], confirm: list[str] | None = None, withdraw: list[str] | None = None,
+                 timeout_s: float = 6 * 3600, confirm_timeout_s: float = 300, env: dict | None = None,
+                 trust_handover: bool = False) -> None:
+        self.upload_cmd, self.confirm_cmd, self.withdraw_cmd = upload, confirm, withdraw
         self.timeout, self.confirm_timeout, self.env = timeout_s, confirm_timeout_s, env
         self.can_confirm = bool(confirm) or trust_handover
         self.trust = trust_handover and not confirm
@@ -98,6 +99,16 @@ class CommandSink:
         if p.returncode == 2:
             raise IntegrityError((p.stderr or p.stdout or "integrity mismatch").strip()[-300:])
         raise AdapterError(f"confirm command failed ({p.returncode}): {(p.stderr or '').strip()[-300:]}")
+
+
+    def withdraw(self, ref: str, clip: ClipMeta, *, keep: tuple[str, ...] = ()) -> None:
+        """Runs the optional `withdraw` command once the clip is CONFIRMED; without one, nothing happens. lofbridge
+        cannot know what an upload command left behind, so it removes nothing by itself."""
+        if not self.withdraw_cmd:
+            return
+        p = run_command(self.withdraw_cmd, _clip_values(ref, clip), timeout=self.confirm_timeout, env=self.env)
+        if p.returncode != 0:
+            raise AdapterError(f"withdraw command failed ({p.returncode}): {(p.stderr or '').strip()[-300:]}")
 
 
 def _plain_name(name) -> bool:

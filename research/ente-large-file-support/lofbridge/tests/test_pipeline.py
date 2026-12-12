@@ -290,10 +290,8 @@ def test_a_cut_clip_that_changed_on_disk_is_cut_again_not_uploaded(tmp_path):
     assert all(size != len(b"torn") for _name, size, *_ in sink.uploads)
 
 
-# ---- open holes: each test states the wanted behaviour and is expected to fail until its item in kit/OPUS_TODO.md
-# is done. strict=True turns an unexpected pass into a failure, so the marker cannot outlive the fix.
+# ---- OT-1: the drop folder is cleared after confirmation, never before
 
-@pytest.mark.xfail(strict=True, reason="OT-1: nothing ever removes a confirmed clip from the drop folder")
 def test_the_drop_folder_is_empty_again_after_release(tmp_path):
     from lofbridge.adapters.folder import FolderSink
     watch = tmp_path / "watch"
@@ -301,6 +299,70 @@ def test_the_drop_folder_is_empty_again_after_release(tmp_path):
     assert p.run_once().released == 1
     assert [x.name for x in watch.iterdir()] == []  # RUNBOOK step 6; otherwise the Mac keeps a copy of every clip
 
+
+class _WatchSink:
+    """A folder sink whose confirmation answers from a list, like RecordingSink."""
+
+    @staticmethod
+    def make(watch, confirms=(True,), **kw):
+        from lofbridge.adapters.folder import FolderSink
+
+        class S(FolderSink):
+            def confirm(self, ref, clip):
+                self.calls = getattr(self, "calls", 0) + 1
+                return confirms[min(self.calls - 1, len(confirms) - 1)]
+        return S(str(watch), trust_handover=True, **kw)
+
+
+def test_a_drop_file_stays_while_its_clip_is_not_confirmed(tmp_path):
+    watch = tmp_path / "watch"
+    p, store, *_ = build(tmp_path, {"BIG.MOV": 250_000}, sink=_WatchSink.make(watch, confirms=(False,)))
+    p.run_once()
+    row = store.assets_in_state(A.FAILED)[0]
+    first = store.clips(row.asset_id)[0]
+    assert first.state != C.CONFIRMED and (watch / first.filename).stat().st_size == first.bytes
+    with pytest.raises(Exception, match="not CONFIRMED"):
+        p._purge(row, store.clips(row.asset_id)[0])  # purge refuses a clip that Ente has not confirmed
+    assert (watch / first.filename).exists()
+
+
+def test_withdraw_comes_before_the_scratch_delete_and_a_crash_between_them_resumes(tmp_path):
+    from lofbridge.adapters.folder import FolderSink
+    watch = tmp_path / "watch"
+
+    class CrashingSink(FolderSink):
+        crashes = 1
+
+        def withdraw(self, ref, clip, *, keep=()):
+            super().withdraw(ref, clip, keep=keep)
+            if self.crashes:
+                self.crashes -= 1
+                raise RuntimeError("power cut after the drop file was removed")
+    p, store, _src, _s, _e, _root, clock = build(tmp_path, {"BIG.MOV": 250_000},
+                                                 sink=CrashingSink(str(watch), trust_handover=True))
+    p.run_once()
+    row = store.assets_in_state(A.FAILED)[0]
+    first = store.clips(row.asset_id)[0]
+    assert first.state == C.CONFIRMED and not (watch / first.filename).exists()
+    assert scratch_files(p)  # the scratch clip waits for the purge to finish
+    clock.t += 400
+    assert p.run_once().released == 1
+    assert list(watch.iterdir()) == [] and scratch_files(p) == []
+
+
+def test_the_disk_guard_counts_the_drop_copy_on_the_scratch_volume(tmp_path, monkeypatch):
+    from lofbridge import disk
+    monkeypatch.setattr(disk, "free_bytes", lambda path: 150_000)  # room for one clip of 100_000, not for two
+    p, store, *_ = build(tmp_path / "copy", {"BIG.MOV": 250_000}, sink=_WatchSink.make(tmp_path / "copy" / "watch"))
+    rep = p.run_once()
+    assert rep.stopped == "no room" and store.summary() == {"DISCOVERED": 1}
+    linked = _WatchSink.make(tmp_path / "link" / "watch", mode="hardlink")  # a hard link costs no second copy
+    p, store, *_ = build(tmp_path / "link", {"BIG.MOV": 250_000}, sink=linked)
+    assert p.run_once().released == 1
+
+
+# ---- open holes: each test states the wanted behaviour and is expected to fail until its item in kit/OPUS_TODO.md
+# is done. strict=True turns an unexpected pass into a failure, so the marker cannot outlive the fix.
 
 @pytest.mark.xfail(strict=True, reason="OT-2: a stop request during confirmation counts as a failure and re-uploads")
 def test_a_stop_request_during_confirmation_is_not_a_failure_and_keeps_the_clip_uploaded(tmp_path):
@@ -324,3 +386,5 @@ def test_two_sources_with_the_same_file_name_both_reach_ente(tmp_path):
     p, _store, *_ = build(tmp_path, {"2021/IMG_0001.MOV": 250_000, "2022/IMG_0001.MOV": 260_000}, sink=sink)
     rep = p.run_once()
     assert (rep.released, rep.quarantined) == (2, 0)
+    names = [c.filename for a in _store.assets_in_state(A.RELEASED) for c in _store.clips(a.asset_id)]
+    assert len(names) == len(set(names))  # distinct in the album too, not only one after the other in the drop folder

@@ -68,6 +68,7 @@ class RecordingSink:
         self.uploads, self.confirm_calls, self.confirms, self.watch_dir = [], 0, list(confirms), watch_dir
         self.max_clip_files_seen = 0
         self.fail_confirm_with = None
+        self.withdrawn = []  # clip names, in the order the pipeline asked the sink to remove them
 
     def upload(self, path, clip):
         if self.watch_dir is not None:  # how many clip files exist while an upload happens?
@@ -81,6 +82,9 @@ class RecordingSink:
             raise self.fail_confirm_with
         i = min(self.confirm_calls - 1, len(self.confirms) - 1)
         return self.confirms[i]
+
+    def withdraw(self, ref, clip, *, keep=()):
+        self.withdrawn.append(clip.filename)
 
 
 def make_cfg(tmp_path: Path, **over) -> Config:

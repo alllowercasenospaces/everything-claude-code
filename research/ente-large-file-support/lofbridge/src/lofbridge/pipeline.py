@@ -1,8 +1,8 @@
 """The orchestrator: discover, fetch, plan, cut, upload, confirm, purge, release; resumable at every step.
 
-Peak scratch use is the source plus one clip, because each clip is cut, uploaded, confirmed and purged
-before the next is cut. Nothing is deleted from the user's library, and a clip file is deleted only
-after its upload is confirmed.
+Peak scratch use is the source plus one clip (two when a folder sink copies it onto the same volume), because each clip
+is cut, uploaded, confirmed, withdrawn from the sink and purged before the next is cut. Nothing is deleted from the
+user's library, and a clip file, in scratch or in a drop folder, is deleted only after its upload is confirmed.
 """
 from __future__ import annotations
 
@@ -220,6 +220,7 @@ class Pipeline:
         passthrough = self._passthrough(row)
         need = scratch_need(row.size_bytes, p.clip_max_bytes, 1, passthrough) if self.source.uses_scratch \
             else (0 if passthrough else p.clip_max_bytes)
+        need += self._drop_copy(row.size_bytes if passthrough else p.clip_max_bytes)
         ensure_room(scratch, need, self.cfg.disk.reserve_bytes)
         fetched = self.source.fetch(self._ref(row), scratch)
         path = Path(fetched.path)
@@ -232,6 +233,12 @@ class Pipeline:
         self.store.update_meta(row.asset_id, local_path=str(path), local_owned=fetched.owned, sha256=digest,
                                blake2b=b2, size_actual=actual)
         self.store.set_asset_state(row.asset_id, S.FETCHED)
+
+    def _drop_copy(self, nbytes: int) -> int:
+        """Bytes the sink's own copy of a clip takes on the scratch volume: a folder sink that copies into a drop folder
+        on the same device holds a second copy until the clip is confirmed and withdrawn."""
+        copies_onto = getattr(self.sink, "copies_onto", None)
+        return nbytes if copies_onto is not None and copies_onto(self.paths["scratch"]) else 0
 
     def _local(self, row) -> Path:
         path = Path(row.meta.get("local_path", ""))
@@ -302,7 +309,8 @@ class Pipeline:
             return
         spec = ClipSpec(**row.plan["clips"][crow.index - 1])
         clip_dir = self.paths["scratch"] / "clips" / _safe(aid)
-        ensure_room(self.paths["scratch"], int(spec.est_bytes * 1.05), self.cfg.disk.reserve_bytes)
+        clip_need = int(spec.est_bytes * 1.05)
+        ensure_room(self.paths["scratch"], clip_need + self._drop_copy(clip_need), self.cfg.disk.reserve_bytes)
         src_ct = row.meta.get("creation_time") or row.created_at
         ct = clip_creation_time(src_ct, spec.start, spec.index) if src_ct else None
         md = clip_metadata(row.meta.get("tags", {}), spec.start, spec.index) if self.cfg.split.set_clip_creation_time else {}
@@ -345,8 +353,15 @@ class Pipeline:
             self._sleep(self.cfg.confirm.poll_s)
 
     def _purge(self, row, crow) -> None:
+        """Only for a CONFIRMED clip: the sink withdraws its copy, then the scratch clip goes, then the clip is PURGED.
+        Each step is safe to repeat, so a crash between two of them resumes here without error."""
+        if crow.state != C.CONFIRMED:
+            raise IllegalTransition(f"clip {crow.index} is {crow.state.value}, not CONFIRMED; nothing is removed")
         path = Path(crow.path or "")
         local = row.meta.get("local_path", "")
+        withdraw = getattr(self.sink, "withdraw", None)
+        if withdraw is not None:
+            withdraw(crow.upload_ref or "", self._clip_meta(row, crow), keep=tuple(x for x in (local, crow.path) if x))
         # A passthrough clip IS the source; release() decides its fate. Whatever the records say, only a file inside
         # lofbridge's own clip folder is ever deleted here.
         if crow.path and str(path) != local and self.paths["scratch"] / "clips" in path.parents:
