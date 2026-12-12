@@ -25,8 +25,9 @@ def test_run_status_and_idempotence(tmp_path, capsys):
     write_file(tmp_path / "in" / "B.HEIC", 500)
     cfg = write_cfg(tmp_path)
     assert main(["run", "--once", "--config", cfg]) == 0
-    # trust_handover confirmed each file by its presence in the watch folder; then the copy was withdrawn (OT-1)
-    assert (tmp_path / "watch").is_dir() and list((tmp_path / "watch").iterdir()) == []
+    # trust_handover confirmed each file by its presence in the watch folder, which proves nothing about Ente, so the
+    # copies stay there for the desktop app (a proven confirmation withdraws them: tests/test_pipeline.py, OT-1)
+    assert sorted(x.name for x in (tmp_path / "watch").iterdir()) == ["A.MOV", "B.HEIC"]
     assert (tmp_path / "in" / "A.MOV").exists()  # the original is untouched
     capsys.readouterr()
     assert main(["status", "--config", cfg]) == 0

@@ -270,8 +270,12 @@ UPLOADED, the asset stays PROCESSING, and the next run confirms it again.
 
 **Purge order.** A CONFIRMED clip is purged in three steps: the sink withdraws its copy, lofbridge deletes its scratch
 clip, then the clip becomes PURGED. Each step is safe to repeat, so a crash between two of them resumes at the first
-step without error. Purge refuses a clip that is not CONFIRMED.
-[`test_withdraw_comes_before_the_scratch_delete_and_a_crash_between_them_resumes`]
+step without error. Purge refuses a clip that is not CONFIRMED. The sink withdraws only after a proof: with
+`confirm.required: false`, or a sink that trusts its own hand-over (`trust_handover: true` and no confirm command),
+nothing shows that Ente holds the clip, so the sink's copy stays where the uploader finds it.
+[`test_withdraw_comes_before_the_scratch_delete_and_a_crash_between_them_resumes`,
+`test_an_unproven_confirmation_never_clears_the_drop_folder`,
+`test_a_confirm_command_wins_over_trust_handover_so_the_proof_counts`]
 
 **Streaming.** Each clip is cut, uploaded, confirmed and purged before the next is cut, so scratch holds the source
 plus one clip.

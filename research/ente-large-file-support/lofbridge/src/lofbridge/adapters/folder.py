@@ -129,7 +129,8 @@ class FolderSink:
         self.dest = Path(dest).expanduser()
         # Staged beside the watched folder, not inside it: a watcher never sees a half-written clip.
         self.staging = Path(staging_dir).expanduser() if staging_dir else self.dest.with_name(self.dest.name + ".staging")
-        self.mode, self.confirm_cmd, self.trust, self.confirm_timeout = mode, confirm_cmd, trust_handover, confirm_timeout_s
+        self.mode, self.confirm_cmd, self.confirm_timeout = mode, confirm_cmd, confirm_timeout_s
+        self.trust = trust_handover and not confirm_cmd  # UNSAFE when True; a confirm command always wins
         self.can_confirm = bool(confirm_cmd) or trust_handover
         self.last_answer = ""  # what the confirm command printed last time; logged when a wait times out
 

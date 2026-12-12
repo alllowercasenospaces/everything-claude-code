@@ -297,9 +297,34 @@ def test_a_cut_clip_that_changed_on_disk_is_cut_again_not_uploaded(tmp_path):
 def test_the_drop_folder_is_empty_again_after_release(tmp_path):
     from lofbridge.adapters.folder import FolderSink
     watch = tmp_path / "watch"
-    p, _store, *_ = build(tmp_path, {"BIG.MOV": 250_000}, sink=FolderSink(str(watch), trust_handover=True))
+    p, _store, *_ = build(tmp_path, {"BIG.MOV": 250_000}, sink=FolderSink(str(watch), confirm_cmd=["true"]))
     assert p.run_once().released == 1
     assert [x.name for x in watch.iterdir()] == []  # RUNBOOK step 6; otherwise the Mac keeps a copy of every clip
+
+
+@pytest.mark.parametrize("unproven", ["trust_handover", "confirm.required false"])
+def test_an_unproven_confirmation_never_clears_the_drop_folder(tmp_path, unproven):
+    """Without proof that Ente holds a clip, the watched copy is all the desktop app has to upload from."""
+    from lofbridge.adapters.folder import FolderSink
+    watch = tmp_path / "watch"
+    if unproven == "trust_handover":
+        sink, cfg = FolderSink(str(watch), trust_handover=True), make_cfg(tmp_path)
+    else:
+        sink, cfg = FolderSink(str(watch)), make_cfg(tmp_path, confirm=ConfirmConfig(required=False))
+    p, store, *_ = build(tmp_path, {"BIG.MOV": 250_000, "SMALL.MOV": 20_000}, sink=sink, cfg=cfg)
+    assert p.run_once().released == 2
+    clips = [c for a in store.assets_in_state(A.RELEASED) for c in store.clips(a.asset_id)]
+    assert len(clips) >= 4 and sorted(x.name for x in watch.iterdir()) == sorted(c.filename for c in clips)
+    assert all((watch / c.filename).stat().st_size == c.bytes for c in clips)
+    assert scratch_files(p) == []
+
+
+def test_a_confirm_command_wins_over_trust_handover_so_the_proof_counts(tmp_path):
+    from lofbridge.adapters.folder import FolderSink
+    watch = tmp_path / "watch"
+    p, _store, *_ = build(tmp_path, {"BIG.MOV": 250_000},
+                          sink=FolderSink(str(watch), confirm_cmd=["true"], trust_handover=True))
+    assert p.run_once().released == 1 and list(watch.iterdir()) == []
 
 
 class _WatchSink:
@@ -313,7 +338,7 @@ class _WatchSink:
             def confirm(self, ref, clip):
                 self.calls = getattr(self, "calls", 0) + 1
                 return confirms[min(self.calls - 1, len(confirms) - 1)]
-        return S(str(watch), trust_handover=True, **kw)
+        return S(str(watch), confirm_cmd=["true"], **kw)
 
 
 def test_a_drop_file_stays_while_its_clip_is_not_confirmed(tmp_path):
@@ -341,7 +366,7 @@ def test_withdraw_comes_before_the_scratch_delete_and_a_crash_between_them_resum
                 self.crashes -= 1
                 raise RuntimeError("power cut after the drop file was removed")
     p, store, _src, _s, _e, _root, clock = build(tmp_path, {"BIG.MOV": 250_000},
-                                                 sink=CrashingSink(str(watch), trust_handover=True))
+                                                 sink=CrashingSink(str(watch), confirm_cmd=["true"]))
     p.run_once()
     row = store.assets_in_state(A.FAILED)[0]
     first = store.clips(row.asset_id)[0]

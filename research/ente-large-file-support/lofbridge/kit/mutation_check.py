@@ -281,6 +281,8 @@ MUTANTS: tuple[Mutant, ...] = (
     Mutant("W5", "the disk guard ignores the drop copy on the scratch volume", "pipeline.py",
            '        return nbytes if copies_onto is not None and copies_onto(self.paths["scratch"]) else 0',
            "        return 0", (PIPE,)),
+    Mutant("W7", "the drop copy is withdrawn although nothing proved that Ente holds the clip", "pipeline.py",
+           "        if not self._proven():  # nothing proves", "        if False:  # nothing proves", (PIPE,)),
     Mutant("W6", "the scratch clip is purged but the drop copy is never withdrawn", "pipeline.py",
            "        if withdraw is not None:\n            withdraw(", "        if False:\n            withdraw(", (PIPE,)),
 )

@@ -463,13 +463,16 @@ class Pipeline:
             self._sleep(self.cfg.confirm.poll_s)
 
     def _purge(self, row, crow) -> None:
-        """Only for a CONFIRMED clip: the sink withdraws its copy, then the scratch clip goes, then the clip is PURGED.
+        """Only for a CONFIRMED clip: the sink withdraws its copy (when the confirmation was a proof, see _proven),
+        then the scratch clip goes, then the clip is PURGED.
         Each step is safe to repeat, so a crash between two of them resumes here without error."""
         if crow.state != C.CONFIRMED:
             raise IllegalTransition(f"clip {crow.index} is {crow.state.value}, not CONFIRMED; nothing is removed")
         path = Path(crow.path or "")
         local = row.meta.get("local_path", "")
         withdraw = getattr(self.sink, "withdraw", None)
+        if not self._proven():  # nothing proves that Ente holds the clip, so the copy it uploads from must stay
+            withdraw = None
         if withdraw is not None:
             withdraw(crow.upload_ref or "", self._clip_meta(row, crow), keep=tuple(x for x in (local, crow.path) if x))
         # A passthrough clip IS the source; release() decides its fate. Whatever the records say, only a file inside
@@ -479,6 +482,11 @@ class Pipeline:
             with contextlib.suppress(OSError):
                 path.parent.rmdir()
         self.store.set_clip_state(row.asset_id, crow.index, C.PURGED)
+
+    def _proven(self) -> bool:
+        """True when a CONFIRMED clip was confirmed by proof: confirm.required is on and the sink does not merely trust
+        its own hand-over (the unsafe trust_handover). Only then may the sink's copy be withdrawn."""
+        return self.cfg.confirm.required and not getattr(self.sink, "trust", False)
 
     def _release(self, row) -> None:
         self._write_manifest(row)
