@@ -40,6 +40,22 @@ def test_folder_source_never_deletes_originals(tmp_path):
         FolderSource(str(root), release="delete")
     with pytest.raises(AdapterError):
         FolderSource(str(root), release="move")  # needs done_dir
+    with pytest.raises(AdapterError, match="prepare_cmd"):
+        FolderSource(str(root), release="discard")  # a folder nothing else fills holds the owner's own files
+
+
+def test_a_folder_filled_by_a_puller_can_discard_its_copy_after_release_but_not_a_changed_file(tmp_path):
+    root = tmp_path / "in"
+    kept = write_file(root / "B.MOV", 100)
+    gone = write_file(root / "A.MOV", 100)
+    src = FolderSource(str(root), settle_seconds=0, release="discard", prepare_cmd=["true"])
+    refs = {r.filename: r for r in src.discover()}
+    fetched = {name: src.fetch(r, tmp_path / "scratch") for name, r in refs.items()}
+    assert gone.exists() and kept.exists()  # fetching never deletes
+    kept.write_bytes(b"x" * 101)  # the puller rewrote it after discovery
+    src.release(refs["A.MOV"], fetched["A.MOV"])
+    src.release(refs["B.MOV"], fetched["B.MOV"])
+    assert not gone.exists() and kept.exists()
 
 
 def test_folder_source_can_copy_to_scratch_and_clean_up(tmp_path):

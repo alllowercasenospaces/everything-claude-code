@@ -56,6 +56,22 @@ Copy `parameters.yaml` to `~/.lofbridge/config.yaml` and change only what differ
 
 **Check.** `lofbridge params --config ~/.lofbridge/config.yaml` prints your values with no error.
 
+### Variant: pull originals straight from iCloud with icloudpd
+
+Use this when you want the originals to come down from iCloud.com into a scratch folder, so that the Photos library
+never holds them and nothing needs clearing there. It needs the work package WP-Q1 (`recipes/icloudpd_pull.py`).
+
+1. `python3 -m pip install icloudpd`, then sign in once from Terminal and answer the two-factor prompt:
+   `icloudpd --directory /tmp/icloudpd-test --username YOUR_APPLE_ID --recent 1`. The session lasts about two months.
+   Advanced Data Protection must be off for `icloudpd` to work (it has only experimental support otherwise).
+2. Start from `docs/examples/icloudpd-window.yaml`: it pulls one date window per run (`--start`, `--window-days`) and
+   never the newest days (`--lag-days`), then lets lofbridge cut and upload what arrived.
+3. The example sets `release: discard`, which deletes the downloaded copy after Ente confirmed every clip. iCloud keeps
+   the original. lofbridge refuses `discard` for a folder that no puller fills, so it cannot delete your own files.
+
+**Check.** Run `lofbridge run --once` with one small window. A video lands in the incoming folder, goes to Ente, and the
+incoming copy disappears. Your iCloud library is unchanged.
+
 ## 5. Calibrate the confirmation once
 
 Upload one small clip through the watch folder by hand. Then run:

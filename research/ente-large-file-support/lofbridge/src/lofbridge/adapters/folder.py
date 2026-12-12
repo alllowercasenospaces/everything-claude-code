@@ -16,16 +16,20 @@ PHOTO_EXTS = (".heic", ".heif", ".jpg", ".jpeg", ".png", ".gif", ".tif", ".tiff"
 
 
 class FolderSource:
-    """Files already on disk. Originals are never deleted: release() leaves them or moves them to done_dir."""
+    """Files already on disk. release() leaves them, moves them to done_dir, or, for a folder that a puller fills with
+    copies (prepare_cmd set), discards the copy. A file in a folder that nothing else fills is never deleted."""
 
     def __init__(self, root: str, *, recursive: bool = True, extensions: list[str] | None = None,
                  settle_seconds: float = 120, release: str = "leave", done_dir: str = "",
                  copy_to_scratch: bool = False, prepare_cmd: list[str] | None = None,
                  prepare_timeout_s: float = 6 * 3600, now=time.time) -> None:
-        if release not in ("leave", "move"):
-            raise AdapterError("release must be 'leave' or 'move'; originals are never deleted")
+        if release not in ("leave", "move", "discard"):
+            raise AdapterError("release must be 'leave', 'move' or 'discard'")
         if release == "move" and not done_dir:
             raise AdapterError("release 'move' needs done_dir")
+        if release == "discard" and not prepare_cmd:
+            raise AdapterError("release 'discard' deletes files from the source folder, so it is allowed only when a "
+                               "prepare_cmd fills that folder with copies (for example icloudpd); iCloud keeps the originals")
         self.root = Path(root).expanduser()
         self.recursive, self.settle = recursive, settle_seconds
         self.exts = tuple(e.lower() for e in (extensions or VIDEO_EXTS + PHOTO_EXTS))
@@ -80,6 +84,10 @@ class FolderSource:
                 Path(fetched.path).parent.rmdir()
             except OSError:
                 pass
+        if self.mode == "discard":
+            src = self.root / ref.meta["relpath"]
+            if src.is_file() and src.stat().st_size == ref.size_bytes:  # a file that changed since discovery stays
+                src.unlink()
         if self.mode == "move":
             src = self.root / ref.meta["relpath"]
             if src.exists():

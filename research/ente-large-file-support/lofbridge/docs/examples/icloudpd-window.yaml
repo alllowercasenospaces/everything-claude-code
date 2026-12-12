@@ -4,7 +4,7 @@ source:
   type: folder
   root: ~/lofbridge-incoming
   settle_seconds: 300
-  release: leave
+  release: discard                    # delete the downloaded copy once Ente confirmed every clip; iCloud keeps the original
   prepare_cmd: [python3, -m, lofbridge.recipes.icloudpd_pull, --directory, '{root}', --cookie-dir, ~/.pyicloud,
                 --state-file, ~/.lofbridge/icloudpd-window.json, --start, '2020-01-01', --window-days, '7']
   prepare_timeout_s: 21600

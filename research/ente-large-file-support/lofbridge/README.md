@@ -18,9 +18,21 @@ Every number above is a parameter in `parameters.yaml`.
 1. lofbridge never deletes anything from your Photos library or iCloud account. Deleting an asset in Photos removes it
    from iCloud on every device.
 2. It never deletes a clip before Ente has confirmed the upload by name, hash and stored size.
-3. It never deletes your originals. A folder source leaves them in place or moves them to a folder you name.
-4. A clip that fails verification (wrong start, lost HDR signalling, over the size limit) is not uploaded.
+3. It never deletes your originals. A folder source leaves them in place or moves them to a folder you name. The one
+   exception is a folder that a puller such as `icloudpd` fills with copies: there you may set `release: discard`
+   to delete the downloaded copy after Ente confirmed every clip. iCloud keeps the original, and lofbridge refuses
+   `discard` for a folder that no puller fills.
+4. A clip that fails verification (wrong start, lost HDR colour tags, rotation or HDR10 metadata, over the size limit) is not uploaded.
 5. Every step is recorded in a SQLite database, so a crash or reboot resumes where it stopped.
+
+## How it handles "fetch the next batch, then free the Mac"
+
+| You want | What lofbridge does |
+|----------|---------------------|
+| The next batch of originals to come down from iCloud | Before each pass the source runs a puller. `icloudpd` downloads the next date window straight from iCloud.com into a scratch folder, so the Photos library never holds the file. Or `osxphotos` asks Photos to download one named asset through PhotoKit. |
+| Each upload confirmed | After a clip is handed to Ente it asks Ente's album listing for the clip's name, hash and stored size. Nothing is deleted until all three match. |
+| The Mac's space freed | The clips and the downloaded copy in scratch are deleted after confirmation, then the next file is fetched. Peak use is about one source plus one clip. |
+| The iCloud Photos cache cleared | **Not possible by script.** No supported call purges what Photos has downloaded; macOS frees it when space runs low. The `icloudpd` route avoids the problem; the `osxphotos` route leaves macOS to reclaim the space. |
 
 ## Quick start
 

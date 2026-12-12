@@ -161,8 +161,11 @@ class Sink:                   # where clips go
 ```
 
 **Folder source.** Scans a directory for media; skips hidden files, `.partial`, `.part`, `.icloud` placeholders and
-files modified within `settle_seconds`. The asset id is `<relative path>#<size>`. `release` leaves the original or
-moves it to `done_dir`; there is no delete mode. [`test_folder_source_finds_media_and_skips_unfinished_or_hidden_files`]
+files modified within `settle_seconds`. The asset id is `<relative path>#<size>`. `release` leaves the file, moves it to `done_dir`, or
+`discard`s it. `discard` is accepted only together with `prepare_cmd`: then a puller such as icloudpd fills the folder
+with copies and iCloud still holds the originals. It deletes a file only after Ente confirmed every clip, and only
+if the file's size still equals the size announced at discovery.
+[`test_a_folder_filled_by_a_puller_can_discard_its_copy_after_release_but_not_a_changed_file`, `test_folder_source_never_deletes_originals`] [`test_folder_source_finds_media_and_skips_unfinished_or_hidden_files`]
 
 **Folder sink.** Stages the clip beside the watched folder, then renames it into place so a watcher never sees a
 partial file; never rewrites a file already in place. `confirm_cmd` answers confirmation; `trust_handover: true`
