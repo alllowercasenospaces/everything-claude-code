@@ -34,6 +34,9 @@ class FolderSource:
         self.recursive, self.settle = recursive, settle_seconds
         self.exts = tuple(e.lower() for e in (extensions or VIDEO_EXTS + PHOTO_EXTS))
         self.mode, self.done = release, Path(done_dir).expanduser() if done_dir else None
+        if release == "move" and (self.done == self.root or self.root in self.done.parents):
+            raise AdapterError("done_dir lies inside the source folder, so every moved original would be found again as "
+                               "a new asset; name a folder outside it")
         self.uses_scratch = copy_to_scratch
         self.prepare_cmd, self.prepare_timeout, self._now = prepare_cmd, prepare_timeout_s, now
 

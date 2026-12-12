@@ -201,3 +201,12 @@ def test_command_source_refuses_a_file_name_that_carries_a_path(tmp_path, name):
     src = build_source({"type": "command", "discover": ["cat", str(listing)], "fetch": ["true"]})
     with pytest.raises(AdapterError, match="bad line"):
         list(src.discover())
+
+
+def test_done_dir_inside_the_source_folder_is_refused(tmp_path):
+    """A moved original would be discovered again under its new path, as a new asset, on every run."""
+    root = tmp_path / "in"
+    for bad in (root / "done", root):
+        with pytest.raises(AdapterError, match="inside the source folder"):
+            FolderSource(str(root), release="move", done_dir=str(bad))
+    FolderSource(str(root), release="move", done_dir=str(tmp_path / "done"))
