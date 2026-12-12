@@ -150,6 +150,9 @@ class Pipeline:
         """Run the source's puller (icloudpd, for example) only when nothing local waits and free space is above the
         reserve. A puller that fails or has nothing to pull never stops the pass; failures in a row are counted and
         reported. True when new files may have arrived."""
+        if self.stop_requested():  # `lofbridge stop` ends runs; a pull would start hours of new work
+            rep.pull = "held back: a stop was requested"
+            return False
         present = getattr(self.source, "present", None)
         local = [r for r in (present() if present else self.source.discover()) if self._wanted(r)]
         waiting = [r for r in local if self._waiting(r.asset_id)]

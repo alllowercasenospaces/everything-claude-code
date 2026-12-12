@@ -561,6 +561,17 @@ def test_the_puller_does_not_start_below_the_disk_reserve(tmp_path, monkeypatch)
     assert p.run_once().pull == "pulled" and _pulls(tmp_path) == 1
 
 
+def test_a_stop_request_holds_the_puller_back(tmp_path):
+    """After `lofbridge stop` a run must not start a pull that can take hours and brings files nobody processes."""
+    p, _store, *_ = build(tmp_path, {}, prepare_cmd=_puller(tmp_path))
+    p.paths["stop"].parent.mkdir(parents=True, exist_ok=True)
+    p.paths["stop"].write_text("")
+    rep = p.run_once()
+    assert rep.pull == "held back: a stop was requested" and _pulls(tmp_path) == 0
+    p.paths["stop"].unlink()
+    assert p.run_once().pull == "pulled" and _pulls(tmp_path) == 1
+
+
 def test_a_dry_run_never_starts_the_puller(tmp_path):
     p, *_ = build(tmp_path, {}, prepare_cmd=_puller(tmp_path))
     p.run_once(dry_run=True)

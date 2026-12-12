@@ -190,6 +190,7 @@ a row every pass logs an error, and `lofbridge status` shows the streak until a 
 [`test_a_waiting_asset_is_processed_although_the_puller_has_nothing_to_pull`,
 `test_a_failing_puller_does_not_stop_the_pass_and_is_reported_until_it_works`,
 `test_the_puller_does_not_start_while_files_wait_even_unsettled_ones`, `test_the_puller_does_not_start_below_the_disk_reserve`]
+A stop request (`lofbridge stop`) holds the puller back as well. [`test_a_stop_request_holds_the_puller_back`]
 
 **Folder sink.** Stages the clip beside the watched folder, then renames it into place so a watcher never sees a
 partial file; never rewrites a file already in place. A file of another size under the clip's name is an integrity
