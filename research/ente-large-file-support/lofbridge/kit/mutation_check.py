@@ -5,7 +5,7 @@ For every mutant the script copies the project to a temporary folder, changes on
 selection of tests there, and expects the run to fail. A mutant that no test notices "survives": the rule it breaks
 is not guarded, and a test must be added. The real source tree is never touched.
 
-    python3 kit/mutation_check.py                 # run every mutant (about 2 minutes)
+    python3 kit/mutation_check.py                 # run every mutant (about a minute)
     python3 kit/mutation_check.py --list          # show the mutants and the rule each breaks
     python3 kit/mutation_check.py --only S1a,P1   # run a few
     python3 kit/mutation_check.py --verify-sources   # only check that every mutated line still exists
