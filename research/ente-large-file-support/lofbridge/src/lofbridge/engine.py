@@ -14,6 +14,7 @@ from .verify import check_clip
 class FfmpegEngine:
     def __init__(self, cfg: Config) -> None:
         self.cfg = cfg
+        self.last_warnings: list[str] = []  # what the latest check() found that did not block the clip
 
     def probe(self, path) -> tuple[MediaIndex, dict]:
         s = self.cfg.split
@@ -24,12 +25,14 @@ class FfmpegEngine:
 
     def check(self, index: MediaIndex, facts: dict, clip_path, spec: ClipSpec) -> list[str]:
         v, p = self.cfg.verify, self.cfg.policy
+        self.last_warnings = []
         if not v.enabled:
             return []
         return check_clip(index, facts, clip_path, spec, clip_max_bytes=p.clip_max_bytes, ente_cap_bytes=p.ente_cap_bytes,
                           duration_tolerance_s=v.duration_tolerance_s,
                           audio_seam_tolerance_packets=v.audio_seam_tolerance_packets,
-                          require_hdr_signature=v.require_hdr_signature, ffprobe=self.cfg.split.ffprobe)
+                          require_hdr_signature=v.require_hdr_signature, ffprobe=self.cfg.split.ffprobe,
+                          on_signalling_loss=v.on_signalling_loss, warnings=self.last_warnings)
 
     def version(self) -> str:
         try:

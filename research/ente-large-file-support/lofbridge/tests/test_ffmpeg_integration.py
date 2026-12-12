@@ -3,10 +3,10 @@ import dataclasses
 import subprocess
 
 import pytest
-from ffhelpers import have_ffmpeg, make_video, payload_packets
+from ffhelpers import have_ffmpeg, make_video
 
-from lofbridge.config import Config
 from lofbridge.model import ClipSpec
+from lofbridge.packets import payload_packets_timed
 from lofbridge.params import Params
 from lofbridge.plan import plan_cuts
 from lofbridge.probe import ProbeError, hdr_signature, probe_facts, probe_index
@@ -17,9 +17,10 @@ from lofbridge.verify import check_clip, check_tiling
 pytestmark = [pytest.mark.ffmpeg, pytest.mark.skipif(not have_ffmpeg(), reason="needs ffmpeg with libx265 and aac")]
 
 
-@pytest.fixture(scope="module")
-def src(tmp_path_factory):
-    return make_video(tmp_path_factory.mktemp("media") / "SRC.MOV")
+@pytest.fixture(scope="module", params=[False, True], ids=["closed-gop", "open-gop"])
+def src(tmp_path_factory, request):
+    """Both GOP structures: iPhone HEVC is open-GOP (CRA keyframes with leading pictures), x265's tests are closed."""
+    return make_video(tmp_path_factory.mktemp("media") / "SRC.MOV", open_gop=request.param)
 
 
 @pytest.fixture(scope="module")
@@ -79,19 +80,21 @@ def test_every_clip_verifies_and_the_plan_tiles(src, probed, tmp_path):
         assert res.bytes <= P.clip_max_bytes
 
 
-def test_video_and_audio_packets_tile_bit_exactly_across_the_overlaps(src, probed, tmp_path):
-    """The proof behind 'lossless': the authoritative packets of all clips, in order, equal the original's packets."""
+def test_video_packets_tile_bit_exactly_across_the_overlaps(src, probed, tmp_path):
+    """The proof behind 'lossless': the authoritative video packets of all clips, in presentation order, are the
+    original's packets. Audio is proved by the join tests."""
     idx, facts = probed
     _P, plan, out = cut_all(src, idx, facts, tmp_path)
-    original = payload_packets(src)
+    original = [(size, md5) for _t, size, md5 in sorted(payload_packets_timed(src)[0])]
     video = []
     for spec, res in out:
         clip_idx, _ = probe_index(tmp_path / res.filename)
         shift = spec.start - clip_idx.keyframes[0]
-        packets = payload_packets(tmp_path / res.filename)[0]
-        n = clip_idx.count(0, spec.auth_start - shift, float("inf") if spec is plan.clips[-1] else spec.auth_end - shift)
-        video += packets[:n]
-    assert video == original[0]  # every video packet, in order, byte for byte
+        lo = spec.auth_start - shift
+        hi = float("inf") if spec is plan.clips[-1] else spec.auth_end - shift
+        rows = sorted(p for p in payload_packets_timed(tmp_path / res.filename)[0] if lo - 1e-6 <= p[0] < hi - 1e-6)
+        video += [(size, md5) for _t, size, md5 in rows]
+    assert video == original  # every video packet, in order, byte for byte
 
 
 def test_apple_metadata_and_capture_times_follow_the_clips(src, probed, tmp_path):

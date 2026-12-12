@@ -1,0 +1,163 @@
+"""Oracle for the folder and command adapters."""
+import os
+import sys
+import time
+
+import pytest
+from fakes import write_file
+
+from lofbridge.adapters import AdapterError, build_sink, build_source
+from lofbridge.adapters.base import AssetRef, ClipMeta, IntegrityError, run_command
+from lofbridge.adapters.folder import FolderSink, FolderSource
+
+CLIP = ClipMeta("a", "X.MOV", "X.part01of02.MOV", 1, 2, 10, "s" * 64, blake2b="b" * 8)
+
+
+def test_folder_source_finds_media_and_skips_unfinished_or_hidden_files(tmp_path):
+    root = tmp_path / "in"
+    write_file(root / "A.MOV", 100)
+    write_file(root / "sub" / "B.heic", 50)
+    write_file(root / ".hidden.MOV", 10)
+    write_file(root / "C.MOV.partial", 10)
+    write_file(root / ".IMG_9.MOV.icloud", 10)  # an iCloud Drive placeholder, not an original
+    write_file(root / "notes.txt", 10)
+    write_file(root / "fresh.MOV", 10, age_s=0)  # still being written
+    refs = list(FolderSource(str(root), settle_seconds=60).discover())
+    assert sorted((r.filename, r.kind, r.size_bytes) for r in refs) == [("A.MOV", "video", 100), ("B.heic", "photo", 50)]
+    assert all("#" in r.asset_id for r in refs)  # the id includes the size, so a changed file is a new asset
+
+
+def test_folder_source_never_deletes_originals(tmp_path):
+    root = tmp_path / "in"
+    f = write_file(root / "A.MOV", 100)
+    src = FolderSource(str(root), settle_seconds=0)
+    ref = next(iter(src.discover()))
+    got = src.fetch(ref, tmp_path / "scratch")
+    assert (got.path, got.owned) == (str(f), False)
+    src.release(ref, got)
+    assert f.exists()
+    with pytest.raises(AdapterError):
+        FolderSource(str(root), release="delete")
+    with pytest.raises(AdapterError):
+        FolderSource(str(root), release="move")  # needs done_dir
+
+
+def test_folder_source_can_copy_to_scratch_and_clean_up(tmp_path):
+    root = tmp_path / "in"
+    f = write_file(root / "A.MOV", 100)
+    src = FolderSource(str(root), settle_seconds=0, copy_to_scratch=True)
+    ref = next(iter(src.discover()))
+    got = src.fetch(ref, tmp_path / "scratch")
+    assert got.owned and got.path != str(f) and os.path.getsize(got.path) == 100
+    src.release(ref, got)
+    assert not os.path.exists(got.path) and f.exists()
+
+
+def test_folder_source_prepare_runs_the_pull_command(tmp_path):
+    marker = tmp_path / "pulled"
+    src = FolderSource(str(tmp_path), prepare_cmd=[sys.executable, "-c", f"open({str(marker)!r},'w').write('x')"])
+    src.prepare()
+    assert marker.exists()
+    bad = FolderSource(str(tmp_path), prepare_cmd=[sys.executable, "-c", "import sys; sys.exit(3)"])
+    with pytest.raises(AdapterError):
+        bad.prepare()
+
+
+def test_folder_sink_publishes_atomically_idempotently_and_outside_the_watched_tree(tmp_path):
+    clip = tmp_path / "scratch" / "X.part01of02.MOV"
+    write_file(clip, 10)
+    sink = FolderSink(str(tmp_path / "watch"))
+    ref = sink.upload(clip, CLIP)
+    assert (tmp_path / "watch" / "X.part01of02.MOV").stat().st_size == 10
+    assert not list((tmp_path / "watch").glob(".*")) and not list((tmp_path / "watch").glob("*.lofbridge-tmp"))
+    before = os.stat(ref).st_mtime_ns
+    time.sleep(0.01)
+    assert sink.upload(clip, CLIP) == ref and os.stat(ref).st_mtime_ns == before  # a second call must not touch it
+
+
+def test_folder_sink_cannot_confirm_without_a_command_or_an_explicit_trust(tmp_path):
+    assert FolderSink(str(tmp_path)).can_confirm is False
+    assert FolderSink(str(tmp_path)).confirm("x", CLIP) is False
+    trusting = FolderSink(str(tmp_path), trust_handover=True)
+    f = write_file(tmp_path / "X.part01of02.MOV", 10)
+    assert trusting.can_confirm and trusting.confirm(str(f), CLIP) is True
+    assert trusting.confirm(str(tmp_path / "missing"), CLIP) is False
+
+
+def test_command_templates_are_arguments_not_shell_strings(tmp_path):
+    p = run_command([sys.executable, "-c", "import sys; print(sys.argv[1])", "{name}"], {"name": "a; rm -rf / #"})
+    assert p.stdout.strip() == "a; rm -rf / #"  # substituted into one argument, never interpreted
+    with pytest.raises(AdapterError):
+        run_command(["echo", "{nope}"], {"name": "x"})
+    with pytest.raises(AdapterError):
+        run_command("echo hi", {})
+    with pytest.raises(AdapterError):
+        run_command(["definitely-not-a-program-xyz"], {})
+
+
+def test_command_source_round_trip(tmp_path):
+    script = tmp_path / "src.py"
+    script.write_text('''
+import json, sys, pathlib
+cmd = sys.argv[1]
+if cmd == "discover":
+    print(json.dumps({"id": "u-1", "filename": "BIG.MOV", "size": 7, "kind": "video", "created_at": "2026-12-01T10:00:00Z"}))
+    print("")
+elif cmd == "fetch":
+    pathlib.Path(sys.argv[2], sys.argv[3]).write_bytes(b"1234567")
+elif cmd == "release":
+    pathlib.Path(sys.argv[2] + ".released").write_text("ok")
+''')
+    py = sys.executable
+    src = build_source({"type": "command", "discover": [py, str(script), "discover"],
+                        "fetch": [py, str(script), "fetch", "{dest}", "{filename}"],
+                        "release": [py, str(script), "release", "{path}"]})
+    refs = list(src.discover())
+    assert [(r.asset_id, r.filename, r.size_bytes) for r in refs] == [("u-1", "BIG.MOV", 7)]
+    got = src.fetch(refs[0], tmp_path / "scratch")
+    assert got.owned and open(got.path, "rb").read() == b"1234567"
+    src.release(refs[0], got)
+    assert not os.path.exists(got.path) and os.path.exists(got.path + ".released")
+
+
+def test_command_source_reports_bad_output_and_failures(tmp_path):
+    py = sys.executable
+    bad = build_source({"type": "command", "discover": [py, "-c", "print('not json')"], "fetch": ["true"]})
+    with pytest.raises(AdapterError):
+        list(bad.discover())
+    failing = build_source({"type": "command", "discover": ["true"], "fetch": [py, "-c", "import sys; sys.exit(4)"]})
+    with pytest.raises(AdapterError):
+        failing.fetch(AssetRef("a", "A.MOV", 1), tmp_path)
+    nofile = build_source({"type": "command", "discover": ["true"], "fetch": ["true"]})
+    with pytest.raises(AdapterError):
+        nofile.fetch(AssetRef("a", "A.MOV", 1), tmp_path)  # the command exited 0 but wrote nothing
+
+
+def test_command_sink_returns_the_reference_the_command_prints(tmp_path):
+    py = sys.executable
+    sink = build_sink({"type": "command", "upload": [py, "-c", "print('noise'); print('ref-42')"], "confirm": ["true"]})
+    assert sink.upload(tmp_path / "x", CLIP) == "ref-42" and sink.can_confirm
+    with pytest.raises(AdapterError):
+        build_sink({"type": "command", "upload": [py, "-c", "import sys; sys.exit(1)"]}).upload(tmp_path / "x", CLIP)
+
+
+def test_unknown_adapter_types_and_options_are_refused():
+    with pytest.raises(AdapterError):
+        build_source({"type": "ftp"})
+    with pytest.raises(AdapterError):
+        build_sink({"type": "folder", "dest": "x", "nonsense": 1})
+
+
+def test_folder_sink_maps_the_confirm_exit_codes(tmp_path):
+    script = tmp_path / "confirm.py"
+    script.write_text("import sys; sys.exit(int(sys.argv[1]))")
+
+    def sink(code):
+        return FolderSink(str(tmp_path / "watch"), confirm_cmd=[sys.executable, str(script), str(code)])
+    assert sink(0).confirm("ref", CLIP) is True
+    assert sink(1).confirm("ref", CLIP) is False
+    with pytest.raises(IntegrityError):
+        sink(2).confirm("ref", CLIP)
+    with pytest.raises(AdapterError) as e:
+        sink(7).confirm("ref", CLIP)
+    assert not isinstance(e.value, IntegrityError)

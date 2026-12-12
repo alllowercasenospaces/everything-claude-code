@@ -175,3 +175,28 @@ def test_rediscovery_does_not_touch_the_updated_stamp(store):
     again = s2.upsert_asset("a1", "x.MOV", 1, "video")
     assert again.updated == a.updated  # backoff timers depend on this
     assert s2.upsert_asset("a1", "x.MOV", 2, "video").updated > a.updated  # a changed size is a real update
+
+
+def test_a_clip_cannot_be_confirmed_before_it_was_uploaded(store):
+    aid = planned(store)
+    store.set_clip_state(aid, 1, C.CUT, bytes=1, sha256="b" * 64, path="/s/1")
+    with pytest.raises(IllegalTransition):
+        store.set_clip_state(aid, 1, C.CONFIRMED)
+
+
+def test_the_transition_tables_are_exactly_the_ones_in_the_specification():
+    """docs/SPEC.md section 8. Adding an edge must be a deliberate, reviewed change."""
+    from lofbridge.state import ASSET_T, CLIP_T
+    assert {k: set(v) for k, v in ASSET_T.items()} == {
+        A.DISCOVERED: {A.FETCHED, A.FAILED, A.QUARANTINED},
+        A.FETCHED: {A.PLANNED, A.FAILED, A.QUARANTINED},
+        A.PLANNED: {A.PROCESSING, A.FAILED, A.QUARANTINED},
+        A.PROCESSING: {A.CONFIRMED, A.FAILED, A.QUARANTINED},
+        A.CONFIRMED: {A.RELEASED, A.FAILED},
+        A.RELEASED: set(), A.FAILED: set(), A.QUARANTINED: set()}
+    assert {k: set(v) for k, v in CLIP_T.items()} == {
+        C.PENDING: {C.CUT},
+        C.CUT: {C.CUT, C.UPLOADED, C.PENDING},
+        C.UPLOADED: {C.CUT, C.CONFIRMED, C.PENDING},
+        C.CONFIRMED: {C.PURGED},
+        C.PURGED: set()}

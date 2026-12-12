@@ -24,7 +24,8 @@ class SplitSettings:
     packet_overhead_bytes: int = 24  # container index cost per packet, so planned sizes track real file sizes
     # Without use_metadata_tags ffmpeg drops com.apple.quicktime.* keys (location, creation date) on a stream-copy cut.
     movflags: str = "+use_metadata_tags"
-    copy_unknown: bool = True
+    data_tracks: bool = False  # copy timed-metadata tracks too; ffmpeg writes Apple's `mebx` tracks without their key table
+    copy_unknown: bool = True  # with data_tracks: also copy tracks whose type ffmpeg does not know
     set_clip_creation_time: bool = True  # clip time = source time + clip start, so a timeline sorts correctly
     set_file_mtime: bool = True  # also stamp the clip file's modification time with its capture time
     extra_input_args: tuple[str, ...] = ()
@@ -52,6 +53,17 @@ def sha256_file(path, chunk: int = 8 * 1024 * 1024) -> str:
         while block := f.read(chunk):
             h.update(block)
     return h.hexdigest()
+
+
+def hash_file(path, chunk: int = 8 * 1024 * 1024) -> tuple[str, str]:
+    """(SHA-256 hex, BLAKE2b-512 base64) in one read. The second is the hash Ente keeps in a file's metadata."""
+    import base64
+    h1, h2 = hashlib.sha256(), hashlib.blake2b(digest_size=64)
+    with open(path, "rb") as f:
+        while block := f.read(chunk):
+            h1.update(block)
+            h2.update(block)
+    return h1.hexdigest(), base64.b64encode(h2.digest()).decode()
 
 
 def build_cut_command(src, out, spec: ClipSpec, settings: SplitSettings, *, container: str,
@@ -89,7 +101,8 @@ def cut_clip(src, spec: ClipSpec, out_dir, filename: str, settings: SplitSetting
     tmp = out_dir / (filename + ".partial")
     container = container_for(filename)
     err = ""
-    for data_streams in ((True, False) if settings.retry_without_data_streams else (True,)):
+    attempts = (False,) if not settings.data_tracks else ((True, False) if settings.retry_without_data_streams else (True,))
+    for data_streams in attempts:
         tmp.unlink(missing_ok=True)
         cmd = build_cut_command(src, tmp, spec, settings, container=container, metadata=metadata,
                                 data_streams=data_streams)
@@ -104,7 +117,7 @@ def cut_clip(src, spec: ClipSpec, out_dir, filename: str, settings: SplitSetting
         tmp.unlink(missing_ok=True)
         raise SplitError(f"ffmpeg failed for {filename}: {err}")
     size = tmp.stat().st_size
-    digest = sha256_file(tmp, settings.sha_chunk_bytes)
+    digest, b2 = hash_file(tmp, settings.sha_chunk_bytes)
     os.replace(tmp, final)
     if creation_time and settings.set_file_mtime:
         try:
@@ -113,4 +126,4 @@ def cut_clip(src, spec: ClipSpec, out_dir, filename: str, settings: SplitSetting
             os.utime(final, (t, t))
         except ValueError:
             pass
-    return ClipResult(spec=spec, filename=filename, bytes=size, sha256=digest, creation_time=creation_time)
+    return ClipResult(spec=spec, filename=filename, bytes=size, sha256=digest, creation_time=creation_time, blake2b=b2)

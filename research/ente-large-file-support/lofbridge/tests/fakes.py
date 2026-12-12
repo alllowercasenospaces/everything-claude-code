@@ -6,7 +6,6 @@ from pathlib import Path
 
 from helpers import SCALED, make_index
 
-from lofbridge.adapters.base import AdapterError
 from lofbridge.config import Config, ConfirmConfig, DiskConfig, PathsConfig, PipelineConfig
 from lofbridge.model import ClipResult
 
@@ -27,6 +26,8 @@ class FakeEngine:
 
     def __init__(self):
         self.cuts, self.problems, self.probes = [], [], 0
+        self.warnings, self.last_warnings = [], []
+        self.video_extra, self.extra_streams = {}, []  # extra facts for the video stream, and further streams
 
     def probe(self, path):
         self.probes += 1
@@ -35,8 +36,9 @@ class FakeEngine:
         facts = {"tags": {"creation_time": "2026-12-01T09:00:00Z",
                           "com.apple.quicktime.creationdate": "2026-12-01T10:00:00+0100"},
                  "creation_time": "2026-12-01T10:00:00+0100", "duration": idx.duration, "format_name": "mov",
-                 "streams": [{"index": 0, "codec_type": "video", "codec_name": "hevc", "attached_pic": False,
-                              "color_transfer": "arib-std-b67", "side_data": []}]}
+                 "streams": [dict({"index": 0, "codec_type": "video", "codec_name": "hevc", "attached_pic": False,
+                                   "color_transfer": "arib-std-b67", "side_data": []}, **self.video_extra),
+                             *self.extra_streams]}
         return idx, facts
 
     def cut(self, src, spec, out_dir, filename, *, metadata, creation_time):
@@ -46,9 +48,11 @@ class FakeEngine:
         (out_dir / filename).write_bytes(data)
         self.cuts.append((filename, spec, dict(metadata), creation_time))
         return ClipResult(spec=spec, filename=filename, bytes=len(data), sha256=hashlib.sha256(data).hexdigest(),
-                          first_pts=0.0, creation_time=creation_time)
+                          first_pts=0.0, creation_time=creation_time,
+                          blake2b=hashlib.blake2b(data, digest_size=64).hexdigest()[:12])
 
     def check(self, index, facts, clip_path, spec):
+        self.last_warnings = list(self.warnings)
         return list(self.problems)
 
     def version(self):

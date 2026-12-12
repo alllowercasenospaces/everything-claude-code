@@ -11,6 +11,10 @@ class AdapterError(RuntimeError):
     """An adapter could not do its job; the pipeline marks the asset FAILED and retries later."""
 
 
+class IntegrityError(AdapterError):
+    """The destination holds a file under this name whose hash or size differs. A human must look: never retried."""
+
+
 @dataclass(frozen=True)
 class AssetRef:
     asset_id: str  # stable across runs
@@ -38,6 +42,12 @@ class ClipMeta:
     sha256: str
     creation_time: str | None = None  # capture time of this clip (UTC), when known
     source_creation_time: str | None = None
+    blake2b: str = ""  # base64 BLAKE2b-512 of the clip, the hash Ente records
+
+    @property
+    def stored_size(self) -> int:
+        """Bytes Ente stores for this file: the plaintext plus 17 bytes of authentication per 4 MiB chunk."""
+        return self.bytes + 17 * -(-self.bytes // (4 * 1024 * 1024))
 
 
 class Source(Protocol):

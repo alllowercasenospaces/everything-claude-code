@@ -105,6 +105,9 @@ def probe_facts(path, *, ffprobe: str = "ffprobe", run: Runner = subprocess.run)
             "sample_rate", "channels")}
         item["attached_pic"] = bool((s.get("disposition") or {}).get("attached_pic"))
         item["side_data"] = sorted(sd.get("side_data_type", "?") for sd in s.get("side_data_list", []) or [])
+        matrix = next((sd for sd in s.get("side_data_list", []) or [] if sd.get("side_data_type") == "Display Matrix"), None)
+        if matrix and matrix.get("rotation") is not None:
+            item["rotation"] = matrix["rotation"]  # a lost or changed rotation turns a portrait video sideways
         dovi = next((sd for sd in s.get("side_data_list", []) or [] if "DOVI" in sd.get("side_data_type", "")), None)
         if dovi:
             item["dovi"] = {k: dovi.get(k) for k in ("dv_profile", "dv_level", "rpu_present_flag",
@@ -121,17 +124,90 @@ def probe_facts(path, *, ffprobe: str = "ffprobe", run: Runner = subprocess.run)
     }
 
 
+# Side data that must come through a cut unchanged. Anything else that goes missing is reported, not blocked, because
+# ffmpeg's stream copy is known to drop some of it (the Dolby Vision box; the ambient viewing box before ffmpeg 7).
+CORE_SIDE_DATA = frozenset({"Display Matrix", "Mastering display metadata", "Content light level metadata"})
+_DOVI = "DOVI configuration record"
+_HINTS = {
+    _DOVI: "ffmpeg's stream copy never writes the Dolby Vision box into a MOV file, so the clip plays as plain HDR",
+    "Ambient viewing environment": "ffmpeg older than 7.0 drops this box, and Apple devices may then show the video too bright",
+}
+
+
+def _video_streams(facts: dict) -> list[dict]:
+    return [s for s in facts["streams"] if s["codec_type"] == "video" and not s["attached_pic"]]
+
+
 def hdr_signature(facts: dict) -> list[dict]:
-    """What must survive a cut unchanged for the picture to stay HDR: one dict per video stream."""
+    """What must survive a cut unchanged for the picture to stay HDR and upright: one dict per video stream."""
     keys = ("codec_name", "codec_tag_string", "profile", "pix_fmt", "color_range", "color_space",
-            "color_transfer", "color_primaries", "side_data", "dovi")
-    return [{k: s.get(k) for k in keys} for s in facts["streams"] if s["codec_type"] == "video" and not s["attached_pic"]]
+            "color_transfer", "color_primaries", "rotation")
+    out = []
+    for s in _video_streams(facts):
+        item = {k: s.get(k) for k in keys}
+        item["side_data"] = sorted(t for t in s.get("side_data") or [] if t in CORE_SIDE_DATA)
+        out.append(item)
+    return out
+
+
+def signalling_extras(facts: dict) -> list[dict]:
+    """The side data a stream copy may drop, per video stream: other side-data types and the Dolby Vision record."""
+    return [{"side_data": sorted(t for t in s.get("side_data") or [] if t not in CORE_SIDE_DATA), "dovi": s.get("dovi")}
+            for s in _video_streams(facts)]
+
+
+def _dovi_text(d: dict | None) -> str:
+    d = d or {}
+    return (f"profile {d.get('dv_profile')}, level {d.get('dv_level')}, "
+            f"compatibility id {d.get('dv_bl_signal_compatibility_id')}")
+
+
+def signalling_losses(src_facts: dict, clip_facts: dict) -> list[str]:
+    """Plain-language list of extra signalling that the source had and the clip lacks."""
+    losses = []
+    for n, (s, c) in enumerate(zip(signalling_extras(src_facts), signalling_extras(clip_facts))):
+        label = f"video stream {n}: " if n else ""
+        for t in sorted(set(s["side_data"]) - set(c["side_data"])):
+            extra = f" ({_dovi_text(s['dovi'])})" if t == _DOVI else ""
+            losses.append(f"{label}the clip lost '{t}'{extra}; {_HINTS.get(t, 'the cut did not carry it over')}")
+        if s["dovi"] and c["dovi"] and s["dovi"] != c["dovi"]:
+            losses.append(f"{label}the Dolby Vision record changed from {_dovi_text(s['dovi'])} to {_dovi_text(c['dovi'])}")
+    if len(_video_streams(src_facts)) != len(_video_streams(clip_facts)):
+        losses.append("the clip has a different number of video streams than the source")
+    return losses
+
+
+def stream_notes(facts: dict, *, copies_data_tracks: bool = False) -> list[str]:
+    """What a stream copy will not carry, or may not carry, for this file. Notes inform; they never block."""
+    notes = []
+    video = _video_streams(facts)
+    if len(video) > 1:
+        notes.append(f"{len(video)} video streams: all are copied and only the first is compared in detail")
+    dovi = next((s["dovi"] for s in video if s.get("dovi")), None)
+    if dovi:
+        notes.append(f"Dolby Vision ({_dovi_text(dovi)}): the picture data and its per-frame metadata stay in the "
+                     f"clips, but {_HINTS[_DOVI]}")
+    if any("3D" in t or "Stereo" in t for s in video for t in s.get("side_data") or []):
+        notes.append("stereoscopic or spatial video: check one clip to be sure that both views survive the cut")
+    data = [s for s in facts["streams"] if s["codec_type"] not in ("video", "audio", "subtitle")]
+    if data:
+        names = ", ".join(sorted({str(s.get("codec_tag_string") or s.get("codec_name")) for s in data}))
+        notes.append(f"{len(data)} data track(s) ({names}) " + (
+            "are copied when ffmpeg can write them" if copies_data_tracks else
+            "are not copied (ffmpeg cannot write Apple's timed-metadata tracks correctly)"))
+    for s in facts["streams"]:
+        if s["codec_type"] == "audio" and (s.get("codec_name") in (None, "none", "unknown")):
+            notes.append(f"audio stream {s['index']} uses a codec that ffmpeg does not know; the cut may fail")
+    return notes
 
 
 def facts_summary(facts: dict) -> dict:
     """The codec facts the manifest records verbatim."""
     sig = hdr_signature(facts)
+    extras = signalling_extras(facts)
     return {"container": facts.get("format_name"), "video": sig[0] if sig else None,
+            "dolby_vision": extras[0]["dovi"] if extras else None,
+            "other_side_data": extras[0]["side_data"] if extras else [],
             "audio": [s["codec_name"] for s in facts["streams"] if s["codec_type"] == "audio"]}
 
 

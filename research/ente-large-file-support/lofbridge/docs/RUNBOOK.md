@@ -1,0 +1,121 @@
+# Runbook: iCloud originals to Ente on a Mac
+
+Follow these steps in order. Each step ends with a check. Stop at the first check that fails and read the matching
+entry in the troubleshooting table.
+
+## 1. Install the tools
+
+1. Install Python 3.11 or newer, ffmpeg and PyYAML: `brew install python ffmpeg` then `python3 -m pip install pyyaml`.
+   Use ffmpeg 7.0 or newer: older builds drop the ambient viewing box of iPhone HDR files (`ffmpeg -version` shows it).
+2. Install lofbridge from this folder: `python3 -m pip install -e .`
+3. Install the Ente command-line tool (the Rust build, version 0.4.8 or newer) and log in with the headless method in
+   its automation guide. It needs `ENTE_CLI_HOME` and a vault key.
+4. Install the Ente desktop app and sign in to your server.
+
+**Check.** `lofbridge --version`, `ffmpeg -version` and `ente --version` all print a version.
+
+## 2. Cut one real file by hand
+
+```sh
+lofbridge plan  /path/to/IMG_0001.MOV
+lofbridge split /path/to/IMG_0001.MOV --out ~/lofbridge-test
+```
+
+`plan` shows the cuts without writing anything. `split` writes the clips, verifies each one against the source,
+and writes `IMG_0001.MOV.clipset.json`.
+
+**Check.** Every clip line ends in `OK`. Open two neighbouring clips in QuickTime Player: each plays, each starts on
+a clean frame, and the last two seconds of one repeat the first two seconds of the next. In `ffprobe` the clips keep
+`color_transfer=arib-std-b67` (HLG), the rotation, and the HDR10 metadata if the source has any.
+
+**Read the notes.** `split` prints a `note:` line for everything the cut cannot carry. An iPhone Dolby Vision file
+normally produces this one: ffmpeg keeps the picture data and the per-frame Dolby Vision metadata but never writes the
+Dolby Vision box into a MOV file, so each clip plays as plain HLG HDR [V in ffmpeg's source; not yet seen on a real
+iPhone file]. The manifest keeps the original Dolby Vision record. Decide before the first batch whether that loss is
+acceptable; your originals stay in iCloud until you delete them yourself. To stop on it instead, set
+`verify.on_signalling_loss: quarantine`.
+
+## 3. Try the 20 GiB flag (Option 0)
+
+Ask your server's admin for the `internalUser` flag on your account: `POST /admin/user/update-flag` with
+`{"userID": <your id>, "key": "internalUser", "value": "true"}`. Sign out and in again in the desktop app. Upload
+one file between 10 and 20 GiB by hand.
+
+**Check.** The upload completes and the file plays. If it does, copy the 20 GiB profile from the comments in
+`parameters.yaml` into your own file. If it fails, keep the default profile and cut to 3.4 GB clips (see step 4).
+
+## 4. Write your configuration
+
+Copy `parameters.yaml` to `~/.lofbridge/config.yaml` and change only what differs:
+
+- `source.root`: the folder that holds your originals (an export folder, or the folder your puller fills).
+- `sink.dest`: the folder the Ente desktop app watches. Add it in the app under Settings, Watch folders.
+- `sink.confirm_cmd`: leave the shipped command and set `--album` to the album that folder maps to.
+- `policy`: the stock desktop path reads a whole upload into memory, so choose the 3.5 GB profile from the comments
+  unless step 3 worked.
+
+**Check.** `lofbridge params --config ~/.lofbridge/config.yaml` prints your values with no error.
+
+## 5. Calibrate the confirmation once
+
+Upload one small clip through the watch folder by hand. Then run:
+
+```sh
+python3 -m lofbridge.confirm_ente --print --file /path/to/that/clip
+ente photos file list --album "Videos" --json
+```
+
+**Check.** The `hash` Ente lists for that file equals the `hash` printed by the first command, and `sizeBytes`
+equals `stored_size`. If they differ, stop: confirmation cannot work until you settle why.
+
+## 6. Run a small batch
+
+Put two or three real files in `source.root`, then:
+
+```sh
+lofbridge run --dry-run --config ~/.lofbridge/config.yaml     # shows what would happen
+lofbridge run --once    --config ~/.lofbridge/config.yaml     # does it
+lofbridge status        --config ~/.lofbridge/config.yaml
+```
+
+**Check.** `status` shows every asset as `RELEASED`, the watch folder is empty again, the originals are untouched,
+and `~/.lofbridge/manifests/` holds one manifest per asset. In Ente, the clips sit in Uncategorized (the app moves a
+file out of its album when you delete the local copy); add them to an album by name if you want them grouped.
+
+## 7. Run it unattended
+
+```sh
+lofbridge launchd --config ~/.lofbridge/config.yaml > ~/Library/LaunchAgents/local.lofbridge.plist
+lofbridge launchd --script --config ~/.lofbridge/config.yaml     # prints the install commands
+```
+
+Run the printed `launchctl bootstrap` line. Keep the Mac on AC power with the lid open. Lock the screen; do not
+close the lid unless an external display and keyboard are attached. Stop a batch at any time with
+`lofbridge stop`; the current step finishes and the run ends.
+
+**Check.** `launchctl print gui/$(id -u)/local.lofbridge` shows the job, and `~/.lofbridge/logs/lofbridge.log` gains a
+line every 15 minutes.
+
+## Reconstitute a video
+
+Download the clips and the manifest (`~/.lofbridge/manifests/<asset>.clipset.json`) into one folder, then:
+
+```sh
+lofbridge join IMG_0001.MOV.clipset.json --dir ./clips --out IMG_0001.MOV --compare /path/to/original/IMG_0001.MOV
+```
+
+`join` refuses a clip whose size or SHA-256 differs from the manifest. With `--compare` it proves that every video and
+audio packet equals the original; without the original, it still checks every clip against the manifest.
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+|---------|---------------|
+| `status` shows `QUARANTINED` with "HDR or codec signalling differs" | The cut lost the colour tags, the rotation or the HDR10 metadata. Keep the original. Keep the `ffprobe` output of source and clip. |
+| `QUARANTINED` with "the clip lost 'DOVI configuration record'" | You set `verify.on_signalling_loss: quarantine`. Set it back to `warn` to accept clips that play as plain HLG, or keep the original. |
+| `FAILED` with "ffmpeg failed" and a codec message | ffmpeg cannot write a track of this file (an unusual audio codec, for example). Run `ffprobe -show_streams` on the original and keep the output; the file stays where it is. |
+| `FAILED` with "not confirmed in 3600 s" | The desktop app is closed, asleep, or the watch folder is not mapped. Open the app; `lofbridge retry --all`. |
+| `FAILED` with "no route to host" from the confirm command | The LaunchAgent cannot reach your local network. Run `lofbridge run --loop` from Terminal inside `caffeinate -i`. |
+| `no room` in the run summary | Free space is below the scratch need plus `disk.reserve_bytes`. Free space or lower the reserve. |
+| Ente shows a clip in Uncategorized | Expected: deleting the watched copy removes the album link. The file is stored. |
+| A file reached Ente twice | A run was interrupted between the copy and the confirmation and the watcher saw a rewritten file. Delete the duplicate in Ente; lofbridge never rewrites an existing drop file. |

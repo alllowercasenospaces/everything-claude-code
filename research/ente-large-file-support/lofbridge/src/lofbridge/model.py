@@ -75,6 +75,7 @@ class ClipResult:
     sha256: str  # lowercase hex of the clip file
     first_pts: float | None = None  # presentation time of the first packet actually written
     creation_time: str | None = None  # from naming.clip_creation_time
+    blake2b: str = ""  # base64 BLAKE2b-512 of the file: the hash Ente stores, used to confirm an upload
 
 
 @dataclass(frozen=True)

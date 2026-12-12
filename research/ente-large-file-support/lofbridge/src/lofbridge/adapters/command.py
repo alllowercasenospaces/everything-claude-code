@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 from typing import Iterable
 
-from .base import AdapterError, AssetRef, ClipMeta, Fetched, run_command
+from .base import AdapterError, AssetRef, ClipMeta, Fetched, IntegrityError, run_command
 from .folder import _clip_values
 
 
@@ -58,14 +58,14 @@ class CommandSource:
         return Fetched(str(got), owned=True)
 
     def release(self, ref: AssetRef, fetched: Fetched) -> None:
+        if self.cmds["release"]:  # first, while the file still exists for the command to look at
+            self._run("release", {"id": ref.asset_id, "path": fetched.path})
         if fetched.owned:
             Path(fetched.path).unlink(missing_ok=True)
             try:
                 Path(fetched.path).parent.rmdir()
             except OSError:
                 pass
-        if self.cmds["release"]:
-            self._run("release", {"id": ref.asset_id, "path": fetched.path})
 
 
 class CommandSink:
@@ -93,6 +93,8 @@ class CommandSink:
             return True
         if p.returncode == 1:
             return False
+        if p.returncode == 2:
+            raise IntegrityError((p.stderr or p.stdout or "integrity mismatch").strip()[-300:])
         raise AdapterError(f"confirm command failed ({p.returncode}): {(p.stderr or '').strip()[-300:]}")
 
 

@@ -11,7 +11,6 @@ its authoritative range [start_k, start_k+1) tiles the whole duration with no ga
 from __future__ import annotations
 
 from bisect import bisect_right
-from dataclasses import replace
 
 from .model import ClipSpec, MediaIndexLike, Plan, Policy
 from .params import Params

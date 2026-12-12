@@ -1,11 +1,11 @@
 """Adapter registry: build a Source or Sink from the `source:` and `sink:` sections of the configuration."""
 from __future__ import annotations
 
-from .base import AdapterError, AssetRef, ClipMeta, Fetched, Sink, Source
+from .base import AdapterError, AssetRef, ClipMeta, Fetched, IntegrityError, Sink, Source
 from .command import CommandSink, CommandSource
 from .folder import FolderSink, FolderSource
 
-__all__ = ["AdapterError", "AssetRef", "ClipMeta", "Fetched", "Sink", "Source", "build_source", "build_sink"]
+__all__ = ["AdapterError", "IntegrityError", "AssetRef", "ClipMeta", "Fetched", "Sink", "Source", "build_source", "build_sink"]
 
 
 def build_source(section: dict):

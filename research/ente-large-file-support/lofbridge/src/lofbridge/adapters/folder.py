@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 from typing import Iterable
 
-from .base import AdapterError, AssetRef, ClipMeta, Fetched, run_command
+from .base import AdapterError, AssetRef, ClipMeta, Fetched, IntegrityError, run_command
 
 VIDEO_EXTS = (".mov", ".mp4", ".m4v", ".mkv", ".avi", ".3gp", ".mts", ".m2ts", ".ts", ".webm")
 PHOTO_EXTS = (".heic", ".heif", ".jpg", ".jpeg", ".png", ".gif", ".tif", ".tiff", ".webp", ".avif",
@@ -111,6 +111,8 @@ class FolderSink:
         self.dest.mkdir(parents=True, exist_ok=True)
         self.staging.mkdir(parents=True, exist_ok=True)
         final = self.dest / clip.filename
+        if final.is_file() and final.stat().st_size == clip.bytes:
+            return str(final)  # already handed over; touching it again could make a watcher upload it twice
         tmp = self.staging / f"{clip.filename}.lofbridge-tmp"
         tmp.unlink(missing_ok=True)
         if self.mode == "hardlink":
@@ -135,6 +137,8 @@ class FolderSink:
                 return True
             if p.returncode == 1:
                 return False
+            if p.returncode == 2:
+                raise IntegrityError((p.stderr or p.stdout or "integrity mismatch").strip()[-300:])
             raise AdapterError(f"confirm command failed ({p.returncode}): {(p.stderr or '').strip()[-300:]}")
         if self.trust:  # UNSAFE: the file reached the drop folder, which proves nothing about Ente
             return Path(ref).is_file() and Path(ref).stat().st_size == clip.bytes
@@ -142,6 +146,6 @@ class FolderSink:
 
 
 def _clip_values(ref: str, c: ClipMeta) -> dict:
-    return {"ref": ref, "path": ref, "name": c.filename, "original_name": c.original_filename, "asset_id": c.asset_id,
+    return {"ref": ref, "path": ref, "blake2b": c.blake2b, "stored_size": str(c.stored_size), "name": c.filename, "original_name": c.original_filename, "asset_id": c.asset_id,
             "sha256": c.sha256, "bytes": str(c.bytes), "index": str(c.index), "count": str(c.count),
             "creation_time": c.creation_time or "", "source_creation_time": c.source_creation_time or ""}

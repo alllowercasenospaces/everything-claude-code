@@ -6,8 +6,8 @@ SCHEMA = "lofbridge.clipset/1"
 HEX = re.compile(r"[0-9a-f]{64}")
 
 
-def build_manifest(source, plan, clips, tool, params):
-    return {
+def build_manifest(source, plan, clips, tool, params, notes=()):
+    out = {
         "schema": SCHEMA,
         "tool": {"name": tool.name, "version": tool.version, "ffmpeg": tool.ffmpeg},
         "source": {"filename": source.filename, "bytes": source.bytes, "sha256": source.sha256,
@@ -22,6 +22,9 @@ def build_manifest(source, plan, clips, tool, params):
                    "overlap_with_next_s": c.spec.overlap_with_next, "first_pts_s": c.first_pts,
                    "creation_time": c.creation_time} for c in clips],
     }
+    if notes:
+        out["notes"] = list(notes)  # what the cut did not carry over, in plain words
+    return out
 
 
 def validate_manifest(m):

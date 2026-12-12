@@ -1,0 +1,87 @@
+# lofbridge parameters. Every key is optional in your own file; anything you leave out keeps the value shown here.
+# Sizes accept bytes or units: 9.8GB (decimal, 10^9) or 10GiB (binary, 2^30). A typo in a key is an error.
+version: 1
+
+policy:                          # how a source is cut. See SPEC.md section 4.
+  passthrough_below_bytes: 9900000000   # smaller sources upload unchanged (9.9 GB)
+  halves_up_to_bytes: 19800000000       # up to here: two clips split near the byte midpoint (19.8 GB)
+  chunk_target_bytes: 9800000000        # above that: greedy clips of at most this size, overlap included (9.8 GB)
+  clip_max_bytes: 10000000000           # no clip may exceed this, measured on the file written (10 GB)
+  overlap_seconds: 2.0                  # each clip also stores this much of the next clip's start
+  ente_cap_bytes: 10737418240           # the server's per-file cap (10 GiB); a clip at or over it fails verification
+# Profile for an Ente account whose "internalUser" flag is set on a self-hosted server (cap 20 GiB, streamed upload):
+#   passthrough_below_bytes: 19.8GB, halves_up_to_bytes: 39.6GB, chunk_target_bytes: 19.6GB,
+#   clip_max_bytes: 20GB, ente_cap_bytes: 20GiB
+# Profile for the stock desktop app, which reads a whole multipart upload into memory (Electron ~4 GB ceiling):
+#   passthrough_below_bytes: 3.5GB, halves_up_to_bytes: 7GB, chunk_target_bytes: 3.4GB, clip_max_bytes: 3.6GB
+
+split:                           # lossless cutting with ffmpeg stream copy. See SPEC.md section 5.
+  ffmpeg: ffmpeg
+  ffprobe: ffprobe
+  packet_overhead_bytes: 24             # container index cost per packet, added to size estimates
+  movflags: +use_metadata_tags          # keeps com.apple.quicktime.* keys (location, creation date); ffmpeg drops them otherwise
+  data_tracks: false                    # false: copy video, audio and subtitles only. true: also timed-metadata and other data tracks
+  copy_unknown: true                    # with data_tracks: copy tracks whose type ffmpeg does not know, when the container allows
+  set_clip_creation_time: true          # clip time = source time + clip start, so the timeline sorts
+  set_file_mtime: true                  # also stamp each clip file with its capture time
+  extra_input_args: []
+  extra_output_args: []
+  retry_without_data_streams: true      # with data_tracks: if a data track cannot be muxed, retry with video, audio and subtitles only
+  sha_chunk_bytes: 8388608
+
+verify:                          # proof that a clip matches the source. See SPEC.md section 6.
+  enabled: true
+  duration_tolerance_s: 0.5
+  audio_seam_tolerance_packets: 1       # audio packets near a seam may differ by this many
+  require_hdr_signature: true           # codec, pixel format, colour tags, rotation and HDR10 metadata must equal the source
+  on_signalling_loss: warn              # the Dolby Vision box and other extras that ffmpeg drops: warn (record it) or quarantine (stop)
+
+paths:
+  state_dir: ~/.lofbridge
+  scratch_dir: ''                       # empty: <state_dir>/scratch.noindex (the suffix keeps Spotlight out)
+  manifest_dir: ''                      # empty: <state_dir>/manifests
+
+disk:
+  reserve_bytes: 30000000000            # free space that must remain after the scratch need is met (30 GB)
+
+pipeline:
+  batch_size: 1                         # assets per run; 0 means no limit
+  max_failures: 3                       # then the asset waits for `lofbridge retry`
+  retry_backoff_s: [300, 1800, 7200]
+  include_photos: true                  # photos always upload unchanged (they are far below the cap)
+  require_size_match: true              # a fetched file must have the size the source announced
+
+confirm:
+  required: true                        # false lets an upload count as confirmed unconfirmed. Unsafe. See SPEC.md section 9.
+  timeout_s: 3600
+  poll_s: 30
+
+source:                          # where originals come from: folder or command. See SPEC.md section 7.
+  type: folder
+  root: ~/Pictures/to-ente
+  recursive: true
+  settle_seconds: 120                   # ignore files modified more recently than this
+  release: leave                        # leave or move (to done_dir). Originals are never deleted.
+  copy_to_scratch: false
+
+sink:                            # where clips go: folder or command.
+  type: folder
+  dest: ~/Ente-watch                    # a folder the Ente desktop app watches
+  mode: copy
+  # confirm_cmd is how Ente is asked whether it holds the clip; exit 0 yes, 1 not yet, 2 mismatch.
+  confirm_cmd: [python3, -m, lofbridge.confirm_ente, --album, Videos, --name, '{name}', --hash, '{blake2b}', --size, '{stored_size}']
+
+macos:
+  label: local.lofbridge
+  start_interval_s: 900
+  keep_awake: true
+  caffeinate_flags: [-i, -m, -s]
+  nice: 10
+  run_at_load: true
+  exit_timeout_s: 60
+  path: /opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
+  env: {}
+
+logging:
+  level: INFO
+  file: ''                              # empty: <state_dir>/logs/lofbridge.log

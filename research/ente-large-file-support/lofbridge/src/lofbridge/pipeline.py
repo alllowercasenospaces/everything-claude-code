@@ -18,15 +18,15 @@ from hashlib import sha1
 from pathlib import Path
 
 from . import __version__
-from .adapters.base import AdapterError, AssetRef, ClipMeta, Fetched
+from .adapters.base import AdapterError, AssetRef, ClipMeta, Fetched, IntegrityError
 from .config import Config, ConfigError
 from .disk import NoRoom, ensure_room, scratch_need
 from .manifest import build_manifest, validate_manifest
 from .model import ClipResult, ClipSpec, Policy, SourceInfo, ToolInfo
 from .naming import clip_creation_time, clip_filename, clip_metadata
 from .plan import PlanError, passthrough_plan, plan_cuts, plan_from_dict
-from .probe import ProbeError, facts_summary
-from .split import SplitError, container_for, sha256_file
+from .probe import ProbeError, facts_summary, stream_notes
+from .split import SplitError, container_for, hash_file
 from .state import AssetState as S
 from .state import ClipState as C
 from .state import IllegalTransition, StateStore
@@ -90,10 +90,15 @@ class Pipeline:
         self.paths = cfg.paths.resolve()
         self._sleep, self._now = sleep, now
         self._probe_cache: dict[str, tuple] = {}
+        self._stop = False
 
     # ---- run ------------------------------------------------------------------------------------
+    def request_stop(self) -> None:
+        """Called from a signal handler: finish the current step, then end the run. State stays consistent."""
+        self._stop = True
+
     def stop_requested(self) -> bool:
-        return self.paths["stop"].exists()
+        return self._stop or self.paths["stop"].exists()
 
     def run_once(self, *, dry_run: bool = False, limit: int | None = None) -> RunReport:
         rep = RunReport()
@@ -169,7 +174,7 @@ class Pipeline:
                 self._release(row)
         except NoRoom:
             raise
-        except Quarantine as e:
+        except (Quarantine, IntegrityError) as e:
             self._fail(aid, e, quarantine=True)
         except (AdapterError, SplitError, ProbeError, ConfirmTimeout, OSError) as e:
             self._fail(aid, e)
@@ -192,6 +197,16 @@ class Pipeline:
         except IllegalTransition:
             self.store.log(aid, "note", f"could not record failure: {msg}")
 
+    def _note(self, aid: str, notes) -> None:
+        """Keep each note once per asset, in the event log and for the manifest."""
+        have = list(self.store.get_asset(aid).meta.get("notes", []))
+        fresh = [n for n in notes if n not in have]
+        if fresh:
+            for n in fresh:
+                log.info("asset %s: %s", aid, n)
+                self.store.log(aid, "note", n)
+            self.store.update_meta(aid, notes=have + fresh)
+
     def _ref(self, row) -> AssetRef:
         return AssetRef(row.asset_id, row.filename, row.size_bytes, row.kind, row.created_at, row.meta)
 
@@ -213,9 +228,9 @@ class Pipeline:
         actual = path.stat().st_size
         if self.cfg.pipeline.require_size_match and row.size_bytes and actual != row.size_bytes:
             raise AdapterError(f"fetched {actual} bytes but the source announced {row.size_bytes}")
-        digest = sha256_file(path)
+        digest, b2 = hash_file(path)
         self.store.update_meta(row.asset_id, local_path=str(path), local_owned=fetched.owned, sha256=digest,
-                               size_actual=actual)
+                               blake2b=b2, size_actual=actual)
         self.store.set_asset_state(row.asset_id, S.FETCHED)
 
     def _local(self, row) -> Path:
@@ -248,6 +263,7 @@ class Pipeline:
                 raise Quarantine(str(e)) from e
             self.store.update_meta(aid, tags=facts.get("tags", {}), creation_time=facts.get("creation_time"),
                                    video=facts_summary(facts), duration=index.duration)
+            self._note(aid, stream_notes(facts, copies_data_tracks=self.cfg.split.data_tracks))
         names = [clip_filename(row.filename, c.index, c.count) for c in plan.clips]
         self.store.set_plan(aid, plan.to_dict(), names)
 
@@ -273,12 +289,14 @@ class Pipeline:
         extra = row.meta.get("clips", {}).get(str(crow.index), {})
         return ClipMeta(asset_id=row.asset_id, original_filename=row.filename, filename=crow.filename, index=crow.index,
                         count=crow.count, bytes=crow.bytes or 0, sha256=crow.sha256 or "",
-                        creation_time=extra.get("creation_time"),
+                        creation_time=extra.get("creation_time"), blake2b=extra.get("blake2b", ""),
                         source_creation_time=row.meta.get("creation_time") or row.created_at)
 
     def _cut(self, row, crow) -> None:
         aid, local = row.asset_id, self._local(row)
         if row.plan["policy"] == Policy.PASSTHROUGH.value:
+            clips = {**row.meta.get("clips", {}), str(crow.index): {"blake2b": row.meta.get("blake2b", "")}}
+            self.store.update_meta(aid, clips=clips)
             self.store.set_clip_state(aid, crow.index, C.CUT, bytes=row.meta["size_actual"], sha256=row.meta["sha256"],
                                       path=str(local))
             return
@@ -291,10 +309,12 @@ class Pipeline:
         res = self.engine.cut(local, spec, clip_dir, crow.filename, metadata=md, creation_time=ct)
         index, facts = self._probe(row)
         problems = self.engine.check(index, facts, clip_dir / crow.filename, spec)
+        self._note(aid, getattr(self.engine, "last_warnings", None) or [])
         if problems:
             (clip_dir / crow.filename).unlink(missing_ok=True)
             raise Quarantine(f"clip {crow.index} of {crow.count} failed verification: " + "; ".join(problems))
-        clips = {**row.meta.get("clips", {}), str(spec.index): {"first_pts": res.first_pts, "creation_time": ct}}
+        clips = {**row.meta.get("clips", {}), str(spec.index): {"first_pts": res.first_pts, "creation_time": ct,
+                                                                 "blake2b": res.blake2b}}
         self.store.update_meta(aid, clips=clips)
         self.store.set_clip_state(aid, crow.index, C.CUT, bytes=res.bytes, sha256=res.sha256, path=str(clip_dir / crow.filename))
 
@@ -351,7 +371,8 @@ class Pipeline:
         src = SourceInfo(filename=row.filename, bytes=row.size_bytes, sha256=row.meta.get("sha256", ""),
                          duration=plan.duration, creation_time=row.meta.get("creation_time") or row.created_at,
                          asset_id=row.asset_id, video=row.meta.get("video", {}))
-        m = build_manifest(src, plan, results, ToolInfo(version=__version__, ffmpeg=self.engine.version()), self.cfg.policy)
+        m = build_manifest(src, plan, results, ToolInfo(version=__version__, ffmpeg=self.engine.version()), self.cfg.policy,
+                           notes=row.meta.get("notes", []))
         problems = validate_manifest(m)
         if problems:
             m["warnings"] = problems

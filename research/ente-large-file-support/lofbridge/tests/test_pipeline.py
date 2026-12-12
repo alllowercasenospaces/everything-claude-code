@@ -4,6 +4,7 @@ import json
 import pytest
 from fakes import Clock, FakeEngine, RecordingSink, make_cfg, write_file
 
+from lofbridge.adapters.base import IntegrityError
 from lofbridge.adapters.folder import FolderSource
 from lofbridge.config import ConfigError, ConfirmConfig, DiskConfig, PipelineConfig
 from lofbridge.manifest import validate_manifest
@@ -193,3 +194,60 @@ def test_the_run_lock_is_exclusive(tmp_path):
                 pass
     with run_lock(lock):  # released after the first block
         pass
+
+
+def test_an_integrity_mismatch_quarantines_the_asset_and_keeps_every_file(tmp_path):
+    sink = RecordingSink()
+    sink.fail_confirm_with = IntegrityError("Ente holds a different file under this name")
+    p, store, _src, _s, _e, root, _ = build(tmp_path, {"BIG.MOV": 250_000}, sink=sink)
+    rep = p.run_once()
+    assert (rep.quarantined, rep.failed, rep.released) == (1, 0, 0)
+    row = store.assets_in_state(A.QUARANTINED)[0]
+    assert "different file" in row.last_error
+    assert (root / "BIG.MOV").exists()  # the original is untouched
+    assert store.clips(row.asset_id)[0].state == C.UPLOADED  # never purged
+    assert scratch_files(p)  # the clip stays on disk for a human to inspect
+    assert p.run_once().processed == 0  # a quarantined asset is not retried by itself
+
+
+def test_an_asset_that_keeps_failing_waits_for_a_manual_retry(tmp_path):
+    clock = Clock()
+    cfg = make_cfg(tmp_path, pipeline=PipelineConfig(batch_size=0, max_failures=2, retry_backoff_s=(1,)))
+    p, store, *_ = build(tmp_path, {"BIG.MOV": 250_000}, sink=RecordingSink(confirms=(False,)), cfg=cfg, clock=clock)
+    p.run_once()  # failure 1
+    clock.t += 5
+    assert p.run_once().processed == 1  # retried once the backoff has passed: failure 2
+    clock.t += 100_000
+    assert p.run_once().processed == 0  # two failures is the limit
+    row = store.assets_in_state(A.FAILED)[0]
+    assert row.failures == 2
+    store.retry(row.asset_id)  # the owner says try again
+    assert store.get_asset(row.asset_id).state != A.FAILED
+
+
+def test_notes_about_what_the_cut_drops_are_kept_once_and_reach_the_manifest(tmp_path):
+    engine = FakeEngine()
+    engine.video_extra = {"side_data": ["DOVI configuration record"],
+                          "dovi": {"dv_profile": 8, "dv_level": 9, "dv_bl_signal_compatibility_id": 4}}
+    engine.extra_streams = [{"index": 2, "codec_type": "data", "codec_name": "none", "codec_tag_string": "mebx"}]
+    engine.warnings = ["the clip lost 'Ambient viewing environment'; ffmpeg older than 7.0 drops this box"]
+    p, store, *_ = build(tmp_path, {"BIG.MOV": 250_000}, engine=engine)
+    assert p.run_once().released == 1
+    row = store.assets_in_state(A.RELEASED)[0]
+    notes = row.meta["notes"]
+    assert len(notes) == 3 and len(set(notes)) == 3  # three clips each warned; each note is kept once
+    assert any("Dolby Vision (profile 8, level 9, compatibility id 4)" in n for n in notes)
+    assert any("1 data track(s) (mebx) are not copied" in n for n in notes)
+    assert any("Ambient viewing environment" in n for n in notes)
+    assert [e.detail for e in store.events(row.asset_id) if e.kind == "note"] == notes
+    manifest = json.loads(next(p.paths["manifests"].glob("*.clipset.json")).read_text())
+    assert manifest["notes"] == notes
+    assert manifest["source"]["video"]["dolby_vision"]["dv_profile"] == 8  # the record a later tool could re-inject
+
+
+def test_an_asset_without_anything_to_report_has_no_notes(tmp_path):
+    p, store, *_ = build(tmp_path, {"BIG.MOV": 250_000})
+    p.run_once()
+    row = store.assets_in_state(A.RELEASED)[0]
+    assert "notes" not in row.meta
+    assert "notes" not in json.loads(next(p.paths["manifests"].glob("*.clipset.json")).read_text())

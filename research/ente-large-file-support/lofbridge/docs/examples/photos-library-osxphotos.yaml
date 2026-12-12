@@ -1,0 +1,18 @@
+# Originals live in your Photos library (iCloud Photos). osxphotos lists the videos at or above the cut threshold from
+# the library database, then exports one at a time through PhotoKit. Nothing is ever deleted from the library.
+policy:
+  passthrough_below_bytes: 9.9GB
+  halves_up_to_bytes: 19.8GB
+  chunk_target_bytes: 9.8GB
+  clip_max_bytes: 10GB
+source:
+  type: command
+  discover: [python3, -m, lofbridge.recipes.osxphotos_discover, --min-size, 9.9GB]
+  fetch: [python3, -m, lofbridge.recipes.osxphotos_fetch, --uuid, '{id}', --filename, '{filename}', --dest, '{dest}', --size, '{size}']
+  timeout_s: 21600                    # a 40 GB original takes about an hour to download
+sink:
+  type: folder
+  dest: ~/Ente-watch
+  confirm_cmd: [python3, -m, lofbridge.confirm_ente, --album, Ente-watch, --name, '{name}', --hash, '{blake2b}', --size, '{stored_size}']
+pipeline:
+  batch_size: 1

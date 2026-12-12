@@ -1,0 +1,14 @@
+# Originals come from iCloud.com through icloudpd, one date window per run. The puller never passes a delete option.
+# Needs the work package WP-Q1 (recipes/icloudpd_pull.py). Sign in to icloudpd once from Terminal first.
+source:
+  type: folder
+  root: ~/lofbridge-incoming
+  settle_seconds: 300
+  release: leave
+  prepare_cmd: [python3, -m, lofbridge.recipes.icloudpd_pull, --directory, '{root}', --cookie-dir, ~/.pyicloud,
+                --state-file, ~/.lofbridge/icloudpd-window.json, --start, '2020-01-01', --window-days, '7']
+  prepare_timeout_s: 21600
+sink:
+  type: folder
+  dest: ~/Ente-watch
+  confirm_cmd: [python3, -m, lofbridge.confirm_ente, --album, Ente-watch, --name, '{name}', --hash, '{blake2b}', --size, '{stored_size}']

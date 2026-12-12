@@ -42,6 +42,11 @@ class VerifyConfig:
     duration_tolerance_s: float = 0.5
     audio_seam_tolerance_packets: int = 1
     require_hdr_signature: bool = True
+    on_signalling_loss: str = "warn"  # "warn": record that stream copy dropped the Dolby Vision box; "quarantine": stop
+
+    def __post_init__(self) -> None:
+        if self.on_signalling_loss not in ("warn", "quarantine"):
+            raise ParamError(f"on_signalling_loss must be 'warn' or 'quarantine', not {self.on_signalling_loss!r}")
 
 
 @dataclass(frozen=True)
@@ -83,9 +88,13 @@ class ConfirmConfig:
 class MacosConfig:
     label: str = "local.lofbridge"
     start_interval_s: int = 900
-    keep_awake: bool = True  # wrap the run in caffeinate -i -s so the Mac does not idle-sleep on AC power
+    keep_awake: bool = True  # wrap the run in caffeinate so the Mac does not idle-sleep (see SPEC.md section 10)
+    caffeinate_flags: tuple[str, ...] = ("-i", "-m", "-s")  # idle, disk idle, system sleep (the last only on AC power)
     nice: int = 10
     run_at_load: bool = True
+    exit_timeout_s: int = 60  # how long launchd waits after SIGTERM before SIGKILL
+    path: str = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"  # launchd's own PATH is minimal
+    env: dict = field(default_factory=dict)  # extra variables for the job. Never put secrets here.
 
 
 @dataclass(frozen=True)

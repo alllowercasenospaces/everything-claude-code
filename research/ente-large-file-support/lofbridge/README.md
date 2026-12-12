@@ -1,0 +1,50 @@
+# lofbridge
+
+Moves videos that Ente refuses (10 GiB or more) into Ente anyway. It cuts a large file into clips with ffmpeg stream
+copy (no re-encoding, no quality loss), overlaps each clip with the next by 2 seconds, proves every clip against the
+source, hands the clips to Ente, confirms that Ente holds each one, and then frees the local space. It repeats this
+for the next file, so a Mac with a small disk can work through a very large library.
+
+| Source size | What lofbridge does |
+|-------------|--------------------|
+| under 9.9 GB | uploads the file unchanged |
+| 9.9 to 19.8 GB | cuts the file in half at the keyframe nearest the middle byte |
+| over 19.8 GB | cuts clips of about 9.8 GB, as many as the video needs |
+
+Every number above is a parameter in `parameters.yaml`.
+
+## Safety rules
+
+1. lofbridge never deletes anything from your Photos library or iCloud account. Deleting an asset in Photos removes it
+   from iCloud on every device.
+2. It never deletes a clip before Ente has confirmed the upload by name, hash and stored size.
+3. It never deletes your originals. A folder source leaves them in place or moves them to a folder you name.
+4. A clip that fails verification (wrong start, lost HDR signalling, over the size limit) is not uploaded.
+5. Every step is recorded in a SQLite database, so a crash or reboot resumes where it stopped.
+
+## Quick start
+
+```sh
+python3 -m pip install -e .[dev]
+python3 -m pytest                               # the ffmpeg tests need ffmpeg with libx265 and aac
+lofbridge plan  IMG_0001.MOV                    # show the cuts
+lofbridge split IMG_0001.MOV --out clips        # cut, verify, write a manifest
+lofbridge join  clips/IMG_0001.MOV.clipset.json --out IMG_0001.MOV --compare IMG_0001.MOV   # rebuild and prove it
+```
+
+The [runbook](docs/RUNBOOK.md) takes you from there to an unattended run. The [options page](docs/OPTIONS.md) compares
+this approach with the alternatives and estimates the effort. The [specification](docs/SPEC.md) defines every rule
+and parameter.
+
+## What is inside
+
+| Path | Purpose |
+|------|---------|
+| `src/lofbridge/plan.py` | choose seams from keyframes and a byte budget |
+| `src/lofbridge/split.py`, `verify.py`, `probe.py`, `join.py`, `packets.py` | cut with ffmpeg, prove the cut, read packets with ffprobe, rebuild the source |
+| `src/lofbridge/pipeline.py`, `state.py` | the resumable fetch, cut, upload, confirm, purge, release loop |
+| `src/lofbridge/adapters/` | folder and command adapters for sources and sinks |
+| `src/lofbridge/confirm_ente.py` | ask the Ente CLI whether a clip is stored |
+| `src/lofbridge/launchd.py`, `cli.py` | macOS LaunchAgent text and the command line |
+| `kit/` | the loop and briefs that drive a local coding model through the remaining work packages |
+| `tests/` | the executable specification |
