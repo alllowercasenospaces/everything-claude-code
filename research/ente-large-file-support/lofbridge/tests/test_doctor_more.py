@@ -38,3 +38,15 @@ def test_a_folder_that_the_puller_creates_passes_but_a_missing_puller_fails(tmp_
 def test_an_unreadable_power_answer_warns_and_says_so(tmp_path):
     got = checks(cfg_for(tmp_path), run=Fake(pmset="garbled"))
     assert got["macos_power"].status == "warn" and "could not read" in got["macos_power"].detail
+
+
+def test_folders_that_overlap_fail_here_as_they_do_in_run(tmp_path):
+    """`run` refuses a drop folder inside the source folder; doctor must not call that machine ready."""
+    (tmp_path / "in" / "watch").mkdir(parents=True)
+    src = {"type": "folder", "root": str(tmp_path / "in")}
+    sink = {"type": "folder", "dest": str(tmp_path / "in" / "watch"), "confirm_cmd": ["true"]}
+    got = checks(cfg_for(tmp_path, source=src, sink=sink))
+    assert got["sink"].status == "fail" and "overlap" in got["sink"].detail
+    (tmp_path / "watch").mkdir()
+    sink["dest"] = str(tmp_path / "watch")
+    assert checks(cfg_for(tmp_path, source=src, sink=sink))["sink"].status == "pass"

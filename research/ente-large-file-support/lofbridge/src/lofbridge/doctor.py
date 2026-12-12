@@ -133,6 +133,12 @@ def _source(env):
 
 
 def _sink(env):
+    from .cli import check_folders  # the same rule `lofbridge run` enforces; imported here because cli imports doctor
+    from .config import ConfigError
+    try:
+        check_folders(env.cfg)
+    except ConfigError as e:
+        return "fail", str(e)
     s = env.cfg.sink
     if s.get("type", "folder") == "command":
         missing = _programs(env, s, ("upload", "withdraw"))

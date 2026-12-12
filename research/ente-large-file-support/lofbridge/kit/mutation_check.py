@@ -289,6 +289,8 @@ MUTANTS: tuple[Mutant, ...] = (
            "        if not self._proven():  # nothing proves", "        if False:  # nothing proves", (PIPE,)),
     Mutant("W8", "sink.withdraw: false is ignored and the drop copies are deleted anyway", "adapters/folder.py",
            "        if not self.withdraws:  # the owner keeps", "        if False:  # the owner keeps", (PIPE,)),
+    Mutant("D9", "doctor calls a machine ready although the drop folder lies inside the source folder",
+           "doctor.py", "        check_folders(env.cfg)\n", "        pass\n", DOC),
     Mutant("W6", "the scratch clip is purged but the drop copy is never withdrawn", "pipeline.py",
            "        if withdraw is not None:\n            withdraw(", "        if False:\n            withdraw(", (PIPE,)),
 )

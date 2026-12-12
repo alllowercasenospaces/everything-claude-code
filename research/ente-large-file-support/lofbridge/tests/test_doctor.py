@@ -35,8 +35,9 @@ def everything(path):
 
 
 def cfg_for(tmp_path, **over):
+    (tmp_path / "in").mkdir(exist_ok=True)  # three separate folders, as `lofbridge run` requires
     base = {"paths": {"state_dir": str(tmp_path / "state")}, "disk": {"reserve_bytes": 30 * GB},
-            "source": {"type": "folder", "root": str(tmp_path)},
+            "source": {"type": "folder", "root": str(tmp_path / "in")},
             "sink": {"type": "folder", "dest": str(tmp_path / "watch"),
                      "confirm_cmd": ["python3", "-m", "lofbridge.confirm_ente", "--name", "{name}"]}}
     base.update(over)
