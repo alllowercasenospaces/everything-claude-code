@@ -524,3 +524,59 @@ def test_a_dry_run_never_starts_the_puller(tmp_path):
     p, *_ = build(tmp_path, {}, prepare_cmd=_puller(tmp_path))
     p.run_once(dry_run=True)
     assert _pulls(tmp_path) == 0
+
+
+# ---- OT-4: a lost scratch original is fetched again; the three folders stay apart
+
+class _ClearingSink(RecordingSink):
+    """Confirms everything; after the first confirmation it clears the scratch original and asks the run to stop."""
+
+    def confirm(self, ref, clip):
+        ok = super().confirm(ref, clip)
+        if self.confirm_calls == 1:
+            for f in (self.pipeline.paths["scratch"] / "source").rglob("*"):
+                if f.is_file():
+                    f.unlink()
+            self.pipeline.request_stop()
+        return ok
+
+
+def test_a_lost_scratch_original_is_fetched_again_and_confirmed_clips_are_not_uploaded_twice(tmp_path):
+    sink = _ClearingSink()
+    p, store, *_ = build(tmp_path, {"BIG.MOV": 250_000}, sink=sink, copy_to_scratch=True)
+    sink.pipeline = p
+    p.run_once()
+    row = store.assets_in_state(A.PROCESSING)[0]
+    assert not list((p.paths["scratch"] / "source").rglob("*.MOV"))  # the original is gone mid-asset
+    p._stop = False
+    assert p.run_once().released == 1
+    names = [u[0] for u in sink.uploads]
+    assert len(names) == len(set(names)) == len(store.clips(row.asset_id))  # each clip handed over once
+    assert any("fetched it again" in e.detail for e in store.events(row.asset_id))
+
+
+def test_an_original_that_differs_when_fetched_again_quarantines_the_asset(tmp_path):
+    sink = _ClearingSink()
+    p, store, _src, _s, _e, root, _ = build(tmp_path, {"BIG.MOV": 250_000}, sink=sink, copy_to_scratch=True)
+    sink.pipeline = p
+    p.run_once()
+    data = bytearray((root / "BIG.MOV").read_bytes())
+    data[100] ^= 0xFF  # same size, other content
+    (root / "BIG.MOV").write_bytes(bytes(data))
+    p._stop = False
+    p.run_once()
+    row = store.assets_in_state(A.QUARANTINED)[0]
+    assert "differs from the one the clips were cut from" in row.last_error
+    assert store.clips(row.asset_id)[0].state == C.PURGED and store.clips(row.asset_id)[1].state == C.PENDING
+
+
+def test_a_lost_pass_through_scratch_copy_is_fetched_again(tmp_path):
+    from pathlib import Path
+    sink = RecordingSink(confirms=(False,))
+    p, store, _src, _s, _e, _root, clock = build(tmp_path, {"A.MOV": 50_000}, sink=sink, copy_to_scratch=True)
+    p.run_once()
+    row = store.assets_in_state(A.FAILED)[0]
+    Path(row.meta["local_path"]).unlink()
+    sink.confirms, sink.confirm_calls = [True], 0
+    clock.t += 400
+    assert p.run_once().released == 1

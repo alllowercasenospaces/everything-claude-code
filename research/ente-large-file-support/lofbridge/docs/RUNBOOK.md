@@ -156,6 +156,8 @@ audio packet equals the original; without the original, it still checks every cl
 | `FAILED` with "no route to host" from the confirm command | The LaunchAgent cannot reach your local network. Run `lofbridge run --loop` from Terminal inside `caffeinate -i`. |
 | `PULLER: 3 failure(s) in a row` in `status`, or `puller: failed` in the log | `icloudpd` cannot pull: usually the iCloud session expired (about every two months). Files already in the incoming folder are still processed. Sign in again from Terminal with the `icloudpd` command of the Variant section. |
 | `puller: held back: ... bytes free` in the log | Free space where `icloudpd` writes is below `disk.reserve_bytes`. Free space; the next pass pulls. |
+| `configuration problem: ... overlap; one lies inside the other` | `source.root`, `sink.dest` and the scratch folder (under `paths.state_dir`) must be three separate folders. Move one of them. |
+| `QUARANTINED` with "the original fetched again ... differs" | The local original vanished mid-asset and the copy fetched again is not the file the confirmed clips came from. Compare the two by hand before you `retry`. |
 | `no room` in the run summary | Free space is below the scratch need plus `disk.reserve_bytes`. Free space or lower the reserve. |
 | Ente shows a clip in Uncategorized | Expected: deleting the watched copy removes the album link. The file is stored. |
 | A file reached Ente twice | A run was interrupted between the copy and the confirmation and the watcher saw a rewritten file. Delete the duplicate in Ente; lofbridge never rewrites an existing drop file. |

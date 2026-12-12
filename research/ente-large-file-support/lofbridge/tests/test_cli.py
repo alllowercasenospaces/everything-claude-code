@@ -115,3 +115,25 @@ def test_launchd_needs_a_config_file_and_writes_its_absolute_path(tmp_path, caps
     cfg = write_cfg(tmp_path)
     assert main(["launchd", "--config", cfg]) == 0
     assert f"<string>{cfg}</string>" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("layout", ["dest in root", "root in dest", "scratch in root", "same"])
+def test_the_scratch_drop_and_source_folders_must_not_lie_inside_each_other(tmp_path, layout):
+    from lofbridge.cli import build_pipeline
+    from lofbridge.config import ConfigError, load_config
+    root, dest, state = tmp_path / "in", tmp_path / "watch", tmp_path / "state"
+    if layout == "dest in root":
+        dest = root / "watch"
+    elif layout == "root in dest":
+        root = dest / "in"
+    elif layout == "scratch in root":
+        state = root / ".lofbridge"
+    else:
+        dest = root
+    cfg = load_config({"paths": {"state_dir": str(state)}, "source": {"type": "folder", "root": str(root)},
+                       "sink": {"type": "folder", "dest": str(dest), "trust_handover": True}})
+    with pytest.raises(ConfigError, match="overlap"):
+        build_pipeline(cfg)
+    cfg = load_config({"paths": {"state_dir": str(tmp_path / "s2")}, "source": {"type": "folder", "root": str(tmp_path / "i2")},
+                       "sink": {"type": "folder", "dest": str(tmp_path / "w2"), "trust_handover": True}})
+    build_pipeline(cfg)

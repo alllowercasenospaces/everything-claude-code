@@ -171,6 +171,8 @@ class StateStore:
         states = {c.state for c in self.clips(asset_id)}
         if new_state == AssetState.CONFIRMED and not states <= {ClipState.CONFIRMED, ClipState.PURGED}:
             raise IllegalTransition("clips are not all confirmed")
+        if new_state in (AssetState.CONFIRMED, AssetState.RELEASED) and not states:
+            raise IllegalTransition("the asset has no clips, so nothing was uploaded")
         if new_state == AssetState.RELEASED and not states <= {ClipState.PURGED}:
             raise IllegalTransition("clips are not all purged")
         return self._move(a, new_state, error)

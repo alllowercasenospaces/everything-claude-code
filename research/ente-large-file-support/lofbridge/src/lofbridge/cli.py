@@ -133,7 +133,27 @@ def cmd_join(args) -> int:
     return 0
 
 
+def check_folders(cfg: Config) -> None:
+    """The scratch folder, a folder sink's drop folder and a folder source's root must be separate: a drop folder or
+    scratch inside a scanned source makes every clip a new source, and a source inside the drop folder is uploaded raw."""
+    paths = cfg.paths.resolve()
+    named = {"paths.scratch_dir": paths["scratch"]}
+    if cfg.sink.get("type", "folder") == "folder" and cfg.sink.get("dest"):
+        named["sink.dest"] = Path(cfg.sink["dest"]).expanduser()
+    if cfg.source.get("type", "folder") == "folder" and cfg.source.get("root"):
+        named["source.root"] = Path(cfg.source["root"]).expanduser()
+    full = {k: Path(v).resolve() for k, v in named.items()}
+    keys = sorted(full)
+    for i, a in enumerate(keys):
+        for b in keys[i + 1:]:
+            x, y = full[a], full[b]
+            if x == y or x in y.parents or y in x.parents:
+                raise ConfigError(f"{a} ({named[a]}) and {b} ({named[b]}) overlap; one lies inside the other. Use "
+                                  "three separate folders")
+
+
 def build_pipeline(cfg: Config, store: StateStore | None = None) -> Pipeline:
+    check_folders(cfg)
     paths = cfg.paths.resolve()
     paths["state_dir"].mkdir(parents=True, exist_ok=True)
     store = store or StateStore(paths["db"])

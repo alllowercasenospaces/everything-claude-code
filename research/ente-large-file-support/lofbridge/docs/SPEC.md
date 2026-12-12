@@ -238,14 +238,21 @@ Asset states: `DISCOVERED -> FETCHED -> PLANNED -> PROCESSING -> CONFIRMED -> RE
 | CONFIRMED | RELEASED, FAILED |
 | FAILED, QUARANTINED | only `retry`: to PLANNED if a plan exists, otherwise DISCOVERED |
 
-CONFIRMED needs every clip CONFIRMED or PURGED; RELEASED needs every clip PURGED. A plan can be set only in FETCHED or
+CONFIRMED needs at least one clip and every clip CONFIRMED or PURGED; RELEASED needs at least one clip and every clip
+PURGED, so an asset without clip rows can never be released
+[`test_an_asset_without_clips_can_never_be_confirmed_or_released`]. A plan can be set only in FETCHED or
 PLANNED. Clip states: `PENDING -> CUT -> UPLOADED -> CONFIRMED -> PURGED`; a clip may return from UPLOADED or CUT to
 PENDING or CUT to be cut or uploaded again, and PURGED is reachable only from CONFIRMED. Every transition is logged
 with a timestamp. [`tests/test_state.py`]
 
 **Resume rules.** On a new run: PROCESSING assets resume first, then PLANNED, CONFIRMED, FETCHED, DISCOVERED, then
 FAILED assets whose backoff has elapsed and that are within both budgets. A clip in UPLOADED is
-confirmed again, not uploaded again. A clip in CUT whose file is missing or changed is cut again. Re-discovering an
+confirmed again, not uploaded again. A clip in CUT whose file is missing or changed is cut again. When the local
+original of a PROCESSING asset is missing (the scratch folder was cleared), the next cut fetches it again, after the
+same disk check as a first fetch, and keeps every confirmed clip; the new copy must have the recorded SHA-256, or the
+asset is QUARANTINED. A pass-through clip whose scratch original vanished is fetched again the same way.
+[`test_a_lost_scratch_original_is_fetched_again_and_confirmed_clips_are_not_uploaded_twice`,
+`test_an_original_that_differs_when_fetched_again_quarantines_the_asset`] Re-discovering an
 asset never changes its state or its backoff timer. [`test_rediscovery_does_not_touch_the_updated_stamp`]
 
 **Failure budgets.** Every move to FAILED adds one to the asset's failure count. A confirmation wait that runs out
@@ -326,7 +333,10 @@ pull is not size-bounded: an `icloudpd` window brings every photo and video of i
 ## 12. Parameters
 
 All keys are optional in a user file. A misspelled key is an error that suggests the right one. The `source` and
-`sink` sections take the options of their adapter (section 7).
+`sink` sections take the options of their adapter (section 7). The scratch folder, a folder sink's `dest` and a
+folder source's `root` must be three separate folders, none inside another; `lofbridge run` refuses an overlap,
+because a drop folder or scratch inside a scanned source would make every clip a new source.
+[`test_the_scratch_drop_and_source_folders_must_not_lie_inside_each_other`]
 
 | Key | Default | Meaning |
 |-----|---------|---------|

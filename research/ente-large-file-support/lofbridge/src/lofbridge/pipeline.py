@@ -278,7 +278,8 @@ class Pipeline:
         return row.kind != "video" or row.size_bytes < self.cfg.policy.passthrough_below_bytes
 
     # ---- stages -----------------------------------------------------------------------------------
-    def _fetch(self, row) -> None:
+    def _fetch_with_room(self, row) -> Fetched:
+        """S7: check free space for the original, one clip and the sink's drop copy, then fetch."""
         p, scratch = self.cfg.policy, self.paths["scratch"]
         scratch.mkdir(parents=True, exist_ok=True)
         passthrough = self._passthrough(row)
@@ -286,7 +287,10 @@ class Pipeline:
             else (0 if passthrough else p.clip_max_bytes)
         need += self._drop_copy(row.size_bytes if passthrough else p.clip_max_bytes)
         ensure_room(scratch, need, self.cfg.disk.reserve_bytes)
-        fetched = self.source.fetch(self._ref(row), scratch)
+        return self.source.fetch(self._ref(row), scratch)
+
+    def _fetch(self, row) -> None:
+        fetched = self._fetch_with_room(row)
         path = Path(fetched.path)
         if not path.is_file():
             raise AdapterError(f"fetch returned {path}, which is not a file")
@@ -306,8 +310,26 @@ class Pipeline:
 
     def _local(self, row) -> Path:
         path = Path(row.meta.get("local_path", ""))
+        if path.is_file():
+            return path
+        if row.state == S.PROCESSING and row.meta.get("sha256"):
+            return self._refetch(row)
+        raise AdapterError(f"the local original {path} is missing; the asset will be fetched again")
+
+    def _refetch(self, row) -> Path:
+        """The original of an asset in progress is gone (scratch was cleared): fetch it again and keep the clips that
+        are confirmed. The new copy must have the SHA-256 that the earlier clips were cut from."""
+        fetched = self._fetch_with_room(row)
+        path = Path(fetched.path)
         if not path.is_file():
-            raise AdapterError(f"the local original {path} is missing; the asset will be fetched again")
+            raise AdapterError(f"the local original is missing and a new fetch returned {path}, which is not a file")
+        digest, _b2 = hash_file(path)
+        if digest != row.meta["sha256"]:
+            raise Quarantine(f"the original fetched again ({digest[:12]}) differs from the one the clips were cut from "
+                             f"({row.meta['sha256'][:12]}); a human must look")
+        self.store.update_meta(row.asset_id, local_path=str(path), local_owned=fetched.owned)
+        self.store.log(row.asset_id, "note", "the local original was missing; fetched it again with the same SHA-256")
+        self._probe_cache.pop(row.asset_id, None)
         return path
 
     def _probe(self, row):
@@ -376,6 +398,7 @@ class Pipeline:
 
     def _cut(self, row, crow) -> None:
         aid, local = row.asset_id, self._local(row)
+        row = self.store.get_asset(aid)  # a fetch-again changes local_path
         if row.plan["policy"] == Policy.PASSTHROUGH.value:
             clips = {**row.meta.get("clips", {}), str(crow.index): {"blake2b": row.meta.get("blake2b", "")}}
             self.store.update_meta(aid, clips=clips)
@@ -405,6 +428,10 @@ class Pipeline:
         path = Path(crow.path or "")
         if not path.is_file() or path.stat().st_size != crow.bytes:
             if row.plan["policy"] == Policy.PASSTHROUGH.value:
+                if not path.is_file() and str(path) == row.meta.get("local_path"):  # the original itself is gone
+                    local = self._local(row)  # fetched again, same SHA-256, or an error
+                    self.store.set_clip_state(row.asset_id, crow.index, C.CUT, path=str(local))
+                    return
                 raise AdapterError(f"the original {path} changed or vanished before upload")
             self.store.set_clip_state(row.asset_id, crow.index, C.PENDING)  # cut it again
             return
