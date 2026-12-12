@@ -247,3 +247,30 @@ def test_command_sink_withdraws_only_through_its_own_optional_command(tmp_path):
     assert marker.read_text() == CLIP.filename
     with pytest.raises(AdapterError, match="withdraw command failed"):
         build_sink({"type": "command", "upload": ["true"], "withdraw": ["false"]}).withdraw("ref", CLIP)
+
+
+def test_a_tilde_at_the_start_of_a_template_argument_is_the_home_folder(tmp_path, monkeypatch):
+    """No shell runs a command, so lofbridge expands `~` itself: in the configured arguments, never in a value."""
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    p = run_command([sys.executable, "-c", "import sys; print(sys.argv[1:])", "~/.pyicloud", "~", "a~/b", "{name}"],
+                    {"name": "~/not-expanded"})
+    home = str(tmp_path / "home")
+    assert p.stdout.strip() == str([home + "/.pyicloud", home, "a~/b", "~/not-expanded"])
+
+
+def test_a_prepare_command_that_has_nothing_to_pull_is_not_an_error(tmp_path):
+    py = sys.executable
+    assert FolderSource(str(tmp_path), prepare_cmd=[py, "-c", "import sys; sys.exit(10)"]).prepare() == "nothing to pull"
+    assert FolderSource(str(tmp_path), prepare_cmd=[py, "-c", "pass"]).prepare() == "pulled"
+    assert FolderSource(str(tmp_path)).prepare() == "" and not FolderSource(str(tmp_path)).pulls
+    cmd = build_source({"type": "command", "discover": ["true"], "fetch": ["true"],
+                        "prepare": [py, "-c", "import sys; sys.exit(10)"]})
+    assert cmd.pulls and cmd.prepare() == "nothing to pull"
+    with pytest.raises(AdapterError, match="prepare command failed"):
+        build_source({"type": "command", "discover": ["true"], "fetch": ["true"], "prepare": ["false"]}).prepare()
+
+
+def test_a_folder_that_its_puller_has_not_created_yet_is_empty_not_an_error(tmp_path):
+    assert list(FolderSource(str(tmp_path / "incoming"), prepare_cmd=["true"]).discover()) == []
+    with pytest.raises(AdapterError, match="does not exist"):
+        list(FolderSource(str(tmp_path / "incoming")).discover())

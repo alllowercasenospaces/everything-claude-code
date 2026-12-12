@@ -162,9 +162,9 @@ def cmd_run(args) -> int:
                     return 1
                 for n in rep.notes:
                     print(n)
-                log.info("run: discovered %d, processed %d, released %d, failed %d, quarantined %d%s", rep.discovered,
+                log.info("run: discovered %d, processed %d, released %d, failed %d, quarantined %d%s%s", rep.discovered,
                          rep.processed, rep.released, rep.failed, rep.quarantined,
-                         f", stopped: {rep.stopped}" if rep.stopped else "")
+                         f", puller: {rep.pull}" if rep.pull else "", f", stopped: {rep.stopped}" if rep.stopped else "")
                 if args.once or args.dry_run or pipe.stop_requested() or rep.stopped in ("no room", "stop file"):
                     return 0
                 if rep.processed == 0:  # nothing left that is eligible right now
@@ -184,6 +184,9 @@ def cmd_status(args) -> int:
         return 0
     store = StateStore(paths["db"])
     print(json.dumps(store.summary(), indent=2, sort_keys=True))
+    puller = store.get_value("puller", {})
+    if puller.get("failures"):
+        print(f"PULLER: {puller['failures']} failure(s) in a row since {puller.get('since')}: {puller.get('last_error')}")
     for st in (AssetState.FAILED, AssetState.QUARANTINED):
         for a in store.assets_in_state(st):
             print(f"{st.value}: {a.asset_id} ({a.filename}, {a.failures} failure(s)): {a.last_error}")

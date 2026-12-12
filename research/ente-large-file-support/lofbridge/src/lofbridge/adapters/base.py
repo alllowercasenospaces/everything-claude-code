@@ -1,10 +1,14 @@
 """The two seams of the pipeline: where originals come from (Source) and where clips go (Sink)."""
 from __future__ import annotations
 
+import os
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, Protocol
+
+
+PULL_NOTHING = 10  # exit code of a prepare command that had nothing to pull (WP-Q1); not an error
 
 
 class AdapterError(RuntimeError):
@@ -53,8 +57,10 @@ class ClipMeta:
 class Source(Protocol):
     uses_scratch: bool  # True when fetch() copies the original into the scratch directory
 
-    def prepare(self) -> None:
-        """Optional hook that pulls the next batch (for example an icloudpd run for one date window)."""
+    def prepare(self) -> str:
+        """Optional hook that pulls the next batch (for example an icloudpd run for one date window). Returns "pulled",
+        "nothing to pull" (the command exited 10) or "" when the source has no puller; raises AdapterError on failure.
+        The pipeline calls it only when nothing local waits and free space is above the reserve (SPEC section 7)."""
 
     def discover(self) -> Iterable[AssetRef]: ...
 
@@ -80,11 +86,13 @@ class Sink(Protocol):
 
 def run_command(template: list[str], values: dict, *, timeout: float | None = None, env: dict | None = None,
                 cwd: str | None = None) -> subprocess.CompletedProcess:
-    """Run an argument list (never a shell) after substituting {name} in each argument."""
+    """Run an argument list (never a shell) after substituting {name} in each argument. An argument of the template that
+    is `~` or starts with `~/` starts in the home folder: no shell runs, so lofbridge expands it here, for every command
+    adapter. Substituted values are never expanded."""
     if not template or not isinstance(template, list):
         raise AdapterError("a command must be a non-empty list of arguments")
     try:
-        argv = [a.format_map(_Strict(values)) for a in template]
+        argv = [_home(a).format_map(_Strict(values)) for a in template]
     except KeyError as e:
         raise AdapterError(f"command uses an unknown placeholder {e}") from e
     try:
@@ -93,6 +101,13 @@ def run_command(template: list[str], values: dict, *, timeout: float | None = No
         raise AdapterError(f"{argv[0]} is not installed or not on PATH") from e
     except subprocess.TimeoutExpired as e:
         raise AdapterError(f"{argv[0]} timed out after {timeout} s") from e
+
+
+def _home(arg: str) -> str:
+    if isinstance(arg, str) and (arg == "~" or arg.startswith("~/")):
+        home = os.path.expanduser("~").replace("{", "{{").replace("}", "}}")
+        return home + arg[1:]
+    return arg
 
 
 class _Strict(dict):

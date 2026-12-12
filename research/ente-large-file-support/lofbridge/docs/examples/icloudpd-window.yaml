@@ -1,7 +1,9 @@
-# Originals come from iCloud.com through icloudpd, one date window per run. The puller never passes a delete option.
-# Needs the work package WP-Q1 (recipes/icloudpd_pull.py). Sign in to icloudpd once from Terminal first.
-# No shell runs prepare_cmd, so nothing expands the ~ in its arguments below. Until the recipe does that itself
-# (item OT-5 in kit/OPUS_TODO.md), write the cookie folder and the state file as full paths.
+# Originals come from iCloud.com through icloudpd, one date window per pass. The puller never passes a delete option or
+# a password. Sign in to icloudpd once from Terminal first (RUNBOOK, "Variant"), and set ICLOUD_USERNAME under
+# macos.env for the LaunchAgent. lofbridge expands a leading ~ in every command argument, because no shell runs them.
+# The puller starts only when the incoming folder holds nothing new or in progress and free space there is above
+# disk.reserve_bytes; when it fails or has nothing to pull (exit 10), the pass still works through the local files.
+# Keep the window small: one window of every photo and video of those days must fit beside the reserve.
 source:
   type: folder
   root: ~/lofbridge-incoming

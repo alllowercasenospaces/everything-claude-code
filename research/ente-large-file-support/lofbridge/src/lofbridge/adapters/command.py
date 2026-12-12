@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 from typing import Iterable
 
-from .base import AdapterError, AssetRef, ClipMeta, Fetched, IntegrityError, run_command
+from .base import PULL_NOTHING, AdapterError, AssetRef, ClipMeta, Fetched, IntegrityError, run_command
 from .folder import _clip_values
 
 
@@ -26,6 +26,7 @@ class CommandSource:
                  prepare: list[str] | None = None, timeout_s: float = 6 * 3600, env: dict | None = None) -> None:
         self.cmds = {"discover": discover, "fetch": fetch, "release": release, "prepare": prepare}
         self.timeout, self.env = timeout_s, env
+        self.pulls = bool(prepare)
 
     def _run(self, name: str, values: dict) -> str:
         p = run_command(self.cmds[name], values, timeout=self.timeout, env=self.env)
@@ -33,9 +34,15 @@ class CommandSource:
             raise AdapterError(f"{name} command failed ({p.returncode}): {(p.stderr or '').strip()[-300:]}")
         return p.stdout
 
-    def prepare(self) -> None:
-        if self.cmds["prepare"]:
-            self._run("prepare", {})
+    def prepare(self) -> str:
+        if not self.cmds["prepare"]:
+            return ""
+        p = run_command(self.cmds["prepare"], {}, timeout=self.timeout, env=self.env)
+        if p.returncode == PULL_NOTHING:
+            return "nothing to pull"
+        if p.returncode != 0:
+            raise AdapterError(f"prepare command failed ({p.returncode}): {(p.stderr or '').strip()[-300:]}")
+        return "pulled"
 
     def discover(self) -> Iterable[AssetRef]:
         for line in self._run("discover", {}).splitlines():

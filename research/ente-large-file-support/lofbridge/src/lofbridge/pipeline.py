@@ -20,7 +20,7 @@ from pathlib import Path
 from . import __version__
 from .adapters.base import AdapterError, AssetRef, ClipMeta, Fetched, IntegrityError
 from .config import Config, ConfigError
-from .disk import NoRoom, ensure_room, scratch_need
+from .disk import NoRoom, ensure_room, free_near, scratch_need
 from .manifest import build_manifest, validate_manifest
 from .model import ClipResult, ClipSpec, Policy, SourceInfo, ToolInfo
 from .naming import asset_tag, clip_creation_time, clip_filename, clip_metadata
@@ -75,6 +75,7 @@ class RunReport:
     failed: int = 0
     quarantined: int = 0
     stopped: str = ""  # why the run ended early: "no room", "stop file", "limit"
+    pull: str = ""  # what the source's puller did: "pulled", "nothing to pull", "failed", "held back: ..."
     notes: list[str] = field(default_factory=list)
 
 
@@ -103,16 +104,16 @@ class Pipeline:
 
     def run_once(self, *, dry_run: bool = False, limit: int | None = None) -> RunReport:
         rep = RunReport()
-        self.source.prepare()
         refs = list(self.source.discover())
-        rep.discovered = len(refs)
-        if dry_run:
+        if dry_run:  # a dry run changes nothing, so it never starts the puller either
+            rep.discovered = len(refs)
             rep.notes = [self._describe(r) for r in refs]
             return rep
-        for r in refs:
-            if r.kind == "photo" and not self.cfg.pipeline.include_photos:
-                continue
-            self.store.upsert_asset(r.asset_id, r.filename, r.size_bytes, r.kind, r.created_at, dict(r.meta))
+        self._upsert(refs)
+        if getattr(self.source, "pulls", False) and self._pull(rep):
+            refs = list(self.source.discover())
+            self._upsert(refs)
+        rep.discovered = len(refs)
         cap = self.cfg.pipeline.batch_size if limit is None else limit
         for aid in self._queue():
             if self.stop_requested():
@@ -134,15 +135,71 @@ class Pipeline:
             rep.quarantined += state == S.QUARANTINED
         return rep
 
+    def _upsert(self, refs) -> None:
+        for r in refs:
+            if self._wanted(r):
+                self.store.upsert_asset(r.asset_id, r.filename, r.size_bytes, r.kind, r.created_at, dict(r.meta))
+
+    def _wanted(self, ref) -> bool:
+        return ref.kind != "photo" or self.cfg.pipeline.include_photos
+
+    # ---- the puller ---------------------------------------------------------------------------------
+    PULLER_ALARM = 3  # failures in a row after which every run reports the puller as broken
+
+    def _pull(self, rep: RunReport) -> bool:
+        """Run the source's puller (icloudpd, for example) only when nothing local waits and free space is above the
+        reserve. A puller that fails or has nothing to pull never stops the pass; failures in a row are counted and
+        reported. True when new files may have arrived."""
+        present = getattr(self.source, "present", None)
+        local = [r for r in (present() if present else self.source.discover()) if self._wanted(r)]
+        waiting = [r for r in local if self._waiting(r.asset_id)]
+        if waiting:
+            rep.pull = f"held back: {len(waiting)} file(s) wait in the source folder"
+            return False
+        target = getattr(self.source, "root", None) or self.paths["scratch"]
+        free = free_near(target)
+        if free < self.cfg.disk.reserve_bytes:
+            rep.pull = f"held back: {free} bytes free, below disk.reserve_bytes {self.cfg.disk.reserve_bytes}"
+            rep.notes.append(f"the puller was not started: {rep.pull[len('held back: '):]}")
+            return False
+        streak = self.store.get_value("puller", {"failures": 0})
+        try:
+            rep.pull = self.source.prepare() or "pulled"
+        except AdapterError as e:
+            n = int(streak.get("failures", 0)) + 1
+            since = streak.get("since") or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(self._now()))
+            self.store.set_value("puller", {"failures": n, "since": since, "last_error": str(e)})
+            rep.pull = "failed"
+            msg = f"the puller failed ({n} in a row since {since}): {e}"
+            if n >= self.PULLER_ALARM:
+                log.error("%s; local files are still processed, but nothing new arrives until it is fixed", msg)
+            else:
+                log.warning(msg)
+            rep.notes.append(msg)
+            return False
+        if streak.get("failures"):
+            self.store.set_value("puller", {"failures": 0})
+        return rep.pull == "pulled"
+
+    _BUSY = (S.DISCOVERED, S.FETCHED, S.PLANNED, S.PROCESSING, S.CONFIRMED)
+
+    def _waiting(self, aid: str) -> bool:
+        """A local file that is new or in progress. A FAILED asset waits for its backoff and does not hold the puller
+        back; the disk reserve bounds what piles up meanwhile."""
+        a = self.store.get_asset(aid)
+        return a is None or a.state in self._BUSY
+
+    def _within_budget(self, a) -> bool:
+        timeouts = int(a.meta.get("confirm_timeouts", 0))  # each timeout also counts in a.failures, the full record
+        return a.failures - timeouts < self.cfg.pipeline.max_failures and timeouts < self.cfg.confirm.max_timeouts
+
     def _queue(self) -> list[str]:
         ids = [a.asset_id for st in (S.PROCESSING, S.PLANNED, S.CONFIRMED, S.FETCHED, S.DISCOVERED)
                for a in self.store.assets_in_state(st)]
         back = self.cfg.pipeline.retry_backoff_s or (0,)
         for a in self.store.assets_in_state(S.FAILED):
             wait = back[min(max(a.failures, 1) - 1, len(back) - 1)]
-            timeouts = int(a.meta.get("confirm_timeouts", 0))  # each timeout also counts in a.failures, the full record
-            within = a.failures - timeouts < self.cfg.pipeline.max_failures and timeouts < self.cfg.confirm.max_timeouts
-            if within and self._now() - a.updated >= wait:
+            if self._within_budget(a) and self._now() - a.updated >= wait:
                 self.store.retry(a.asset_id)
                 ids.append(a.asset_id)
         return ids

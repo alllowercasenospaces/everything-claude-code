@@ -65,18 +65,22 @@ Copy `parameters.yaml` to `~/.lofbridge/config.yaml` and change only what differ
 ### Variant: pull originals straight from iCloud with icloudpd
 
 Use this when you want the originals to come down from iCloud.com into a scratch folder, so that the Photos library
-never holds them and nothing needs clearing there. It needs the work package WP-Q1 (`recipes/icloudpd_pull.py`).
+never holds them and nothing needs clearing there. The puller (`recipes/icloudpd_pull.py`) was built by hand and has
+been tested only against a stand-in for `icloudpd`, so watch its first runs. [U]
 
 1. `python3 -m pip install icloudpd`, then sign in once from Terminal and answer the two-factor prompt:
    `icloudpd --directory /tmp/icloudpd-test --username YOUR_APPLE_ID --recent 1`. The session lasts about two months.
    Advanced Data Protection must be off for `icloudpd` to work (it has only experimental support otherwise).
-2. Start from `docs/examples/icloudpd-window.yaml`: it pulls one date window per run (`--start`, `--window-days`) and
-   never the newest days (`--lag-days`), then lets lofbridge cut and upload what arrived.
+2. Start from `docs/examples/icloudpd-window.yaml`: it pulls one date window at a time (`--start`, `--window-days`)
+   and never the newest days (`--lag-days`), then lets lofbridge cut and upload what arrived. Set `ICLOUD_USERNAME`
+   under `macos.env` (or add `--username`). `~` in the arguments is expanded by lofbridge. The puller waits while
+   the incoming folder still holds new or unfinished files, or while free space is below `disk.reserve_bytes`.
 3. The example sets `release: discard`, which deletes the downloaded copy after Ente confirmed every clip. iCloud keeps
    the original. lofbridge refuses `discard` for a folder that no puller fills, so it cannot delete your own files.
 
-**Check.** Run `lofbridge run --once` with one small window. A video lands in the incoming folder, goes to Ente, and the
-incoming copy disappears. Your iCloud library is unchanged.
+**Check.** Run `lofbridge run --once` with one small window, then again until `status` shows every asset `RELEASED`.
+A video lands in the incoming folder, goes to Ente, and the incoming copy disappears. The log line of each run ends
+with `puller: pulled`, `puller: nothing to pull` or `puller: held back: ...`. Your iCloud library is unchanged.
 
 ## 5. Calibrate the confirmation once
 
@@ -147,6 +151,8 @@ audio packet equals the original; without the original, it still checks every cl
 | `FAILED` with "not confirmed in 3600 s" | The desktop app is closed, asleep, or the watch folder is not mapped; or the upload takes longer than `confirm.timeout_s`; or the confirm command cannot start. The message ends with what the confirm command last said (for example "No module named lofbridge": fix the `python3` in `confirm_cmd`). lofbridge waits again by itself up to `confirm.max_timeouts` times; after that, fix the cause and run `lofbridge retry --all`. |
 | `QUARANTINED` with "already exists and is not this clip" | A file that lofbridge did not place there, or one from before this version, holds the clip's name in the watch folder. lofbridge never replaces it. Clips of two sources with the same name no longer collide: the later source's clips carry a tag such as `IMG_0001-1a2b3c4d.part01of03.MOV`. Move the stray file out of the watch folder, then `lofbridge retry` the asset. |
 | `FAILED` with "no route to host" from the confirm command | The LaunchAgent cannot reach your local network. Run `lofbridge run --loop` from Terminal inside `caffeinate -i`. |
+| `PULLER: 3 failure(s) in a row` in `status`, or `puller: failed` in the log | `icloudpd` cannot pull: usually the iCloud session expired (about every two months). Files already in the incoming folder are still processed. Sign in again from Terminal with the `icloudpd` command of the Variant section. |
+| `puller: held back: ... bytes free` in the log | Free space where `icloudpd` writes is below `disk.reserve_bytes`. Free space; the next pass pulls. |
 | `no room` in the run summary | Free space is below the scratch need plus `disk.reserve_bytes`. Free space or lower the reserve. |
 | Ente shows a clip in Uncategorized | Expected: deleting the watched copy removes the album link. The file is stored. |
 | A file reached Ente twice | A run was interrupted between the copy and the confirmation and the watcher saw a rewritten file. Delete the duplicate in Ente; lofbridge never rewrites an existing drop file. |

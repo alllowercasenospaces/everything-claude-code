@@ -129,3 +129,32 @@ def test_fetch_refuses_an_id_or_a_name_that_carries_a_path(tmp_path, uuid, filen
     dest = tmp_path / "scratch" / "source" / "x"
     assert fetch.main(["--uuid", uuid, "--filename", filename, "--dest", str(dest), "--osxphotos", tool]) == 2
     assert (victim / "keep.txt").read_text() == "keep" and not dest.exists()
+
+
+# ---- icloudpd_pull (WP-Q1): checks beyond its oracle in tests/wp/test_icloudpd_pull.py
+
+def test_icloudpd_pull_refuses_a_value_that_looks_like_an_option():
+    from lofbridge.recipes import icloudpd_pull as pull
+    with pytest.raises(ValueError, match="refused icloudpd value"):
+        pull.build_argv("icloudpd", "/d", "/c", "--delete-after-download", "2026-01-01", "2026-01-08")
+    assert pull.main(["--directory", "/d", "--cookie-dir", "/c", "--state-file", "/nonexistent/s.json",
+                      "--username=-x", "--start", "2026-01-01", "--today", "2026-06-30", "--icloudpd", "false"]) == 2
+
+
+def test_icloudpd_runs_without_a_terminal_so_an_expired_session_cannot_wait_for_a_password(tmp_path):
+    """Run the recipe the way lofbridge does, with a standard input that never answers: icloudpd must see /dev/null."""
+    import os
+    import subprocess
+    from pathlib import Path
+    seen = tmp_path / "stdin"
+    tool = tmp_path / "icloudpd"
+    tool.write_text("#!" + sys.executable + "\nimport os, sys\n"
+                    f"open({str(seen)!r}, 'w').write(str(os.path.samestat(os.fstat(0), os.stat(os.devnull))))\n")
+    tool.chmod(tool.stat().st_mode | stat.S_IEXEC)
+    env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src"), "ICLOUD_USERNAME": "u"}
+    p = subprocess.run([sys.executable, "-m", "lofbridge.recipes.icloudpd_pull", "--directory", str(tmp_path / "in"),
+                        "--cookie-dir", str(tmp_path / "c"), "--state-file", str(tmp_path / "s.json"),
+                        "--start", "2026-01-01", "--today", "2026-06-30", "--icloudpd", str(tool)],
+                       stdin=subprocess.PIPE, capture_output=True, text=True, env=env, timeout=60)
+    assert p.returncode == 0, p.stderr
+    assert seen.read_text() == "True"

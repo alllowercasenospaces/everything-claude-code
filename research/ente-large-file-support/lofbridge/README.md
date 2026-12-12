@@ -29,7 +29,7 @@ Every number above is a parameter in `parameters.yaml`.
 
 | You want | What lofbridge does |
 |----------|---------------------|
-| The next batch of originals to come down from iCloud | Before each pass the source runs a puller. `icloudpd` downloads the next date window straight from iCloud.com into a scratch folder, so the Photos library never holds the file. Or `osxphotos` asks Photos to download one named asset through PhotoKit. |
+| The next batch of originals to come down from iCloud | When the incoming folder has nothing left to work on and free space is above the reserve, the source runs a puller. `icloudpd` downloads the next date window straight from iCloud.com into a scratch folder, so the Photos library never holds the file. Or `osxphotos` asks Photos to download one named asset through PhotoKit. |
 | Each upload confirmed | After a clip is handed to Ente it asks Ente's album listing for the clip's name, hash and stored size. Nothing is deleted until all three match. |
 | The Mac's space freed | The clips and the downloaded copy in scratch are deleted after confirmation, then the next file is fetched. Peak scratch use is about one source plus one clip. The copy of each clip in the folder that the desktop app watches is removed too, once Ente confirmed it. |
 | The iCloud Photos cache cleared | **Not possible by script.** No supported call purges what Photos has downloaded; macOS frees it when space runs low. The `icloudpd` route avoids the problem; the `osxphotos` route leaves macOS to reclaim the space. |
@@ -46,8 +46,10 @@ Read these before the first batch.
   [V, `test_two_sources_with_the_same_file_name_both_reach_ente`]
 - **The disk guard keeps 30 GB free** (`disk.reserve_bytes`) on top of the scratch need, so a 50 GB video wants
   90 GB free before its fetch.
-- **The `icloudpd` route needs work package WP-Q1**, which is not built, and its puller downloads a whole date
-  window before any disk check runs.
+- **The `icloudpd` puller has not met a real iCloud account.** It was built by hand and tested against a stand-in
+  `icloudpd` only. [U] It downloads every photo and video of its date window, so keep the window small. When
+  `icloudpd` stops partway, the next pass pulls the same window again; a video that was already released comes
+  down a second time and stays in the incoming folder, because lofbridge does not process a released asset twice.
 - **Nothing here has run on a Mac or against a real Ente server.** [U] The runbook is the test.
 
 ## Quick start

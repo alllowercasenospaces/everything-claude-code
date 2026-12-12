@@ -35,6 +35,16 @@ def test_run_status_and_idempotence(tmp_path, capsys):
     assert len(list((tmp_path / "state" / "manifests").glob("*.clipset.json"))) == 2
 
 
+def test_a_failing_puller_does_not_fail_the_run_and_status_names_it(tmp_path, capsys):
+    import sys
+    cfg = write_cfg(tmp_path, source={"type": "folder", "root": str(tmp_path / "in"), "settle_seconds": 0,
+                                      "prepare_cmd": [sys.executable, "-c", "import sys; sys.exit('session expired')"]})
+    assert main(["run", "--once", "--config", cfg]) == 0
+    capsys.readouterr()
+    assert main(["status", "--config", cfg]) == 0
+    assert "PULLER: 1 failure(s) in a row" in capsys.readouterr().out
+
+
 def test_dry_run_writes_nothing(tmp_path, capsys):
     write_file(tmp_path / "in" / "A.MOV", 1000)
     cfg = write_cfg(tmp_path)

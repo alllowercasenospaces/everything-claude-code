@@ -444,3 +444,83 @@ def test_clip_names_are_stored_once_and_a_tagged_asset_keeps_its_names_on_resume
     assert {a.asset_id: [c.filename for c in store.clips(a.asset_id)] for a in store.assets_in_state(A.RELEASED)} == first
     assert sorted(u[0] for u in sink.uploads) == sorted(n for names in first.values() for n in names for _ in (1, 2))
 
+
+
+# ---- OT-5: the puller never blocks local work, never piles up files, and never fails unnoticed
+
+def _puller(tmp_path, code=0):
+    """A prepare command whose exit code is read from a file, and that leaves a mark each time it runs."""
+    import sys
+    (tmp_path / "code").write_text(str(code))
+    script = tmp_path / "pull.py"
+    script.write_text("import pathlib, sys\n"
+                      f"d = pathlib.Path({str(tmp_path)!r})\n"
+                      "(d / 'runs').open('a').write('x')\n"
+                      "sys.exit(int((d / 'code').read_text()))\n")
+    return [sys.executable, str(script)]
+
+
+def _pulls(tmp_path):
+    return len((tmp_path / "runs").read_text()) if (tmp_path / "runs").exists() else 0
+
+
+def test_a_waiting_asset_is_processed_although_the_puller_has_nothing_to_pull(tmp_path):
+    sink = RecordingSink(confirms=(False,))
+    p, store, _src, _s, _e, _root, clock = build(tmp_path, {"A.MOV": 50_000}, sink=sink,
+                                                 prepare_cmd=_puller(tmp_path, 10))
+    p.run_once()
+    assert store.summary() == {"FAILED": 1} and _pulls(tmp_path) == 0  # A was new: the puller waited
+    sink.confirms, sink.confirm_calls = [True], 0
+    clock.t += 400
+    rep = p.run_once()
+    assert (rep.pull, rep.released) == ("nothing to pull", 1) and _pulls(tmp_path) == 1
+
+
+def test_a_failing_puller_does_not_stop_the_pass_and_is_reported_until_it_works(tmp_path):
+    sink = RecordingSink(confirms=(False,))
+    p, store, _src, _s, _e, _root, clock = build(tmp_path, {"A.MOV": 50_000}, sink=sink,
+                                                 prepare_cmd=_puller(tmp_path, 5))
+    p.run_once()  # A is new, so the puller waits; A fails its confirmation
+    sink.confirms, sink.confirm_calls = [False, False, False, False, False, False, True], 0
+    notes = []
+    for _ in range(3):
+        clock.t += 10_000
+        rep = p.run_once()
+        notes += rep.notes
+        assert rep.pull == "failed"
+    assert store.summary() == {"RELEASED": 1}  # local work went on while the puller failed
+    assert "3 in a row" in notes[-1] and store.get_value("puller")["failures"] == 3
+    (tmp_path / "code").write_text("0")
+    assert p.run_once().pull == "pulled" and store.get_value("puller")["failures"] == 0
+
+
+def test_the_puller_does_not_start_while_files_wait_even_unsettled_ones(tmp_path):
+    p, store, src, *_ = build(tmp_path, {"A.MOV": 10_000, "B.MOV": 10_000}, prepare_cmd=_puller(tmp_path),
+                              cfg=make_cfg(tmp_path, pipeline=PipelineConfig(batch_size=1)))
+    rep = p.run_once()
+    assert rep.pull.startswith("held back: 2 file(s)") and _pulls(tmp_path) == 0 and rep.released == 1
+    write_file(src.root / "C.MOV", 10_000, age_s=0)  # still being written: not discovered, but it waits all the same
+    src.settle = 3600
+    assert p.run_once().pull.startswith("held back: 2 file(s)")  # B (now processed) and C
+    assert p.run_once().pull.startswith("held back: 1 file(s)") and _pulls(tmp_path) == 0
+    src.settle = 0
+    p.run_once()  # C is processed now
+    assert p.run_once().pull == "pulled" and _pulls(tmp_path) == 1
+
+
+def test_the_puller_does_not_start_below_the_disk_reserve(tmp_path, monkeypatch):
+    from lofbridge import disk
+    monkeypatch.setattr(disk, "free_bytes", lambda path: 10**9)
+    cfg = make_cfg(tmp_path, disk=DiskConfig(reserve_bytes=2 * 10**9))
+    p, store, *_ = build(tmp_path, {}, cfg=cfg, prepare_cmd=_puller(tmp_path))
+    rep = p.run_once()
+    assert rep.pull.startswith("held back: 1000000000 bytes free") and _pulls(tmp_path) == 0
+    assert any("not started" in n for n in rep.notes)
+    monkeypatch.setattr(disk, "free_bytes", lambda path: 3 * 10**9)
+    assert p.run_once().pull == "pulled" and _pulls(tmp_path) == 1
+
+
+def test_a_dry_run_never_starts_the_puller(tmp_path):
+    p, *_ = build(tmp_path, {}, prepare_cmd=_puller(tmp_path))
+    p.run_once(dry_run=True)
+    assert _pulls(tmp_path) == 0

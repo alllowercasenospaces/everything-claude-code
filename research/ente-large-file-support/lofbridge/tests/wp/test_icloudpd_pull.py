@@ -93,3 +93,16 @@ def test_unknown_options_and_bad_values_are_usage_errors(tmp_path, monkeypatch):
         run(tmp_path, tool, "--delete-after-download", monkeypatch=monkeypatch)
     assert run(tmp_path, tool, "--start", "2026-01-01", "--window-days", "0", monkeypatch=monkeypatch) == 2
     assert run(tmp_path, tool, "--start", "not-a-date", monkeypatch=monkeypatch) == 2
+
+
+def test_a_tilde_in_a_path_means_the_home_folder(tmp_path, monkeypatch):
+    """No shell runs prepare_cmd, so the recipe expands `~` itself (and lofbridge's command runner does too)."""
+    tool, log = shim(tmp_path)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("ICLOUD_USERNAME", "someone@example.com")
+    assert pull.main(["--directory", "~/in", "--cookie-dir", "~/.pyicloud", "--state-file", "~/.lofbridge/w.json",
+                      "--icloudpd", tool, "--today", "2026-06-30", "--start", "2026-01-01"]) == 0
+    argv = calls(log)[0]
+    assert argv[argv.index("--directory") + 1] == str(tmp_path / "home" / "in")
+    assert argv[argv.index("--cookie-directory") + 1] == str(tmp_path / "home" / ".pyicloud")
+    assert (tmp_path / "home" / ".lofbridge" / "w.json").is_file() and not (tmp_path / "~").exists()

@@ -51,3 +51,17 @@ def test_every_example_confirm_command_uses_the_placeholders_the_sink_supplies()
         cfg = load_config(path)
         cmd = cfg.sink["confirm_cmd"]
         assert all(token in cmd for token in ("{name}", "{blake2b}", "{stored_size}")), path.name
+
+
+def test_the_icloudpd_example_passes_options_that_the_puller_accepts(monkeypatch, tmp_path):
+    """The prepare command must parse with the recipe's own options, and its ~ paths must reach it expanded."""
+    import sys
+    from lofbridge.adapters.base import run_command
+    from lofbridge.recipes import icloudpd_pull
+    cfg = load_config(EXAMPLES[1])
+    cmd = cfg.source["prepare_cmd"]
+    assert cmd[:3] == ["python3", "-m", "lofbridge.recipes.icloudpd_pull"]
+    icloudpd_pull._parser().parse_args([a.replace("{root}", "/in") for a in cmd[3:]])
+    monkeypatch.setenv("HOME", str(tmp_path))
+    echo = run_command([sys.executable, "-c", "import sys; print('\\n'.join(sys.argv[1:]))", *cmd[3:]], {"root": "/in"})
+    assert str(tmp_path / ".pyicloud") in echo.stdout.split() and "~" not in echo.stdout

@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 from typing import Iterable
 
-from .base import AdapterError, AssetRef, ClipMeta, Fetched, IntegrityError, run_command
+from .base import PULL_NOTHING, AdapterError, AssetRef, ClipMeta, Fetched, IntegrityError, run_command
 
 VIDEO_EXTS = (".mov", ".mp4", ".m4v", ".mkv", ".avi", ".3gp", ".mts", ".m2ts", ".ts", ".webm")
 PHOTO_EXTS = (".heic", ".heif", ".jpg", ".jpeg", ".png", ".gif", ".tif", ".tiff", ".webp", ".avif",
@@ -40,16 +40,29 @@ class FolderSource:
                                "a new asset; name a folder outside it")
         self.uses_scratch = copy_to_scratch
         self.prepare_cmd, self.prepare_timeout, self._now = prepare_cmd, prepare_timeout_s, now
+        self.pulls = bool(prepare_cmd)  # a puller fills this folder (see Pipeline._pull)
 
-    def prepare(self) -> None:
+    def prepare(self) -> str:
         if not self.prepare_cmd:
-            return
+            return ""
         p = run_command(self.prepare_cmd, {"root": str(self.root)}, timeout=self.prepare_timeout)
+        if p.returncode == PULL_NOTHING:
+            return "nothing to pull"
         if p.returncode != 0:
             raise AdapterError(f"prepare command failed ({p.returncode}): {(p.stderr or '').strip()[-300:]}")
+        return "pulled"
 
     def discover(self) -> Iterable[AssetRef]:
+        return self._scan(settled=True)
+
+    def present(self) -> list[AssetRef]:
+        """Every media file in the folder, settled or not: what a puller must not pile more on top of."""
+        return list(self._scan(settled=False))
+
+    def _scan(self, *, settled: bool) -> Iterable[AssetRef]:
         if not self.root.is_dir():
+            if self.prepare_cmd:  # the puller has not created it yet
+                return
             raise AdapterError(f"source folder {self.root} does not exist")
         walker = self.root.rglob("*") if self.recursive else self.root.glob("*")
         found = []
@@ -61,7 +74,7 @@ class FolderSource:
             if ext not in self.exts:
                 continue
             st = p.stat()
-            if self._now() - st.st_mtime < self.settle:
+            if settled and self._now() - st.st_mtime < self.settle:
                 continue  # still being written
             found.append((st.st_mtime, str(p), p, st.st_size, ext))
         for mtime, _s, p, size, ext in sorted(found):

@@ -162,7 +162,7 @@ replace the original [`test_join_never_overwrites_an_existing_file`].
 ```python
 class Source:                 # where originals come from
     uses_scratch: bool        # True when fetch copies into scratch
-    def prepare(self) -> None                       # optional: pull the next batch
+    def prepare(self) -> str                        # optional: pull the next batch; see "Puller" below
     def discover(self) -> Iterable[AssetRef]        # id, filename, size_bytes, kind, created_at, meta
     def fetch(self, ref, scratch) -> Fetched        # (path, owned)
     def release(self, ref, fetched) -> None         # free local space; never touch the library
@@ -181,6 +181,16 @@ with copies and iCloud still holds the originals. It deletes a file only after E
 if the file's size still equals the size announced at discovery.
 [`test_a_folder_filled_by_a_puller_can_discard_its_copy_after_release_but_not_a_changed_file`, `test_folder_source_never_deletes_originals`] [`test_folder_source_finds_media_and_skips_unfinished_or_hidden_files`]
 
+**Puller.** A source whose folder a puller fills (`prepare_cmd` of a folder source, `prepare` of a command source)
+is pulled only when nothing in its folder is new or in progress (DISCOVERED to CONFIRMED, or not yet in the
+database, which includes files still being written) and the free space where it writes is at or above
+`disk.reserve_bytes`. A FAILED asset does not hold the puller back. Exit 10 means "nothing to pull" and is not an
+error. Any other failure is logged and counted, and the pass goes on with the local files; from the third failure in
+a row every pass logs an error, and `lofbridge status` shows the streak until a pull succeeds. A dry run never pulls.
+[`test_a_waiting_asset_is_processed_although_the_puller_has_nothing_to_pull`,
+`test_a_failing_puller_does_not_stop_the_pass_and_is_reported_until_it_works`,
+`test_the_puller_does_not_start_while_files_wait_even_unsettled_ones`, `test_the_puller_does_not_start_below_the_disk_reserve`]
+
 **Folder sink.** Stages the clip beside the watched folder, then renames it into place so a watcher never sees a
 partial file; never rewrites a file already in place. A file of another size under the clip's name is an integrity
 error: the asset is QUARANTINED and the file stays as it is
@@ -193,19 +203,26 @@ then moves the stored file from its album to Uncategorized (F13), which is why t
 `test_folder_sink_withdraws_only_a_drop_file_that_still_has_the_clips_size`]
 
 **Command adapters.** The owner binds any tool with argument lists. Placeholders: `{id}`, `{filename}`, `{dest}`,
-`{size}`, `{path}` for sources; `{ref}`, `{path}`, `{name}`, `{original_name}`, `{asset_id}`, `{sha256}`, `{blake2b}`,
+`{size}`, `{path}`, `{root}` (folder source `prepare_cmd`) for sources; `{ref}`, `{path}`, `{name}`, `{original_name}`, `{asset_id}`, `{sha256}`, `{blake2b}`,
 `{bytes}`, `{stored_size}`, `{index}`, `{count}`, `{creation_time}`, `{source_creation_time}` for sinks.
 `discover` prints one JSON object per line: `{"id", "filename", "size", "kind", "created_at", "meta"}`. `fetch` writes
 `{dest}/{filename}`; `filename` must be a bare file name, and a line that carries a folder part is refused
 [`test_command_source_refuses_a_file_name_that_carries_a_path`]. A confirm command exits 0 confirmed, 1 not yet,
-2 mismatch (a human must look), other: error. A command sink removes nothing by itself after confirmation, because
+2 mismatch (a human must look), other: error. No shell runs a command, so lofbridge expands a template argument that
+is `~` or starts with `~/` to the home folder; substituted values are never expanded.
+[`test_a_tilde_at_the_start_of_a_template_argument_is_the_home_folder`] A command sink removes nothing by itself after confirmation, because
 lofbridge cannot know what an upload command left behind; an optional `withdraw` command (same placeholders, exit 0
 or an error) runs once the clip is CONFIRMED. [`test_command_sink_withdraws_only_through_its_own_optional_command`]
 
 **Recipes.** `lofbridge.recipes.osxphotos_discover` lists the videos at or above a size from the Photos library, and
 `lofbridge.recipes.osxphotos_fetch` exports one asset through PhotoKit. Both build their argument lists from an allow-list
 and run only the `query` and `export` subcommands. [`test_discover_runs_only_the_query_subcommand`,
-`test_fetch_refuses_flags_outside_the_allow_list`] The icloud.com puller (`icloudpd`) is work package WP-Q1, section 14.
+`test_fetch_refuses_flags_outside_the_allow_list`] `lofbridge.recipes.icloudpd_pull` (WP-Q1, section 14) pulls one
+date window from iCloud.com with `icloudpd` and moves the window only after `icloudpd` exits 0. It builds the
+argument list from an allow-list, never passes a password or a delete option, refuses a value that starts with `-`,
+stays `--lag-days` behind today, and runs `icloudpd` with standard input on `/dev/null`, so an expired session ends
+in an error (exit 5) instead of a password prompt that nobody answers. [`tests/wp/test_icloudpd_pull.py`,
+`test_icloudpd_runs_without_a_terminal_so_an_expired_session_cannot_wait_for_a_password`]
 
 ## 8. State machine
 
@@ -301,8 +318,10 @@ before every cut. A 50 GB source needs about 60 GB of scratch, and with the defa
 A folder sink in `copy` or `move` mode writes a second copy of each clip into the drop folder and withdraws it once the
 clip is confirmed. When the drop folder lies on the same device as scratch (same `st_dev`), the guard counts that copy:
 `M` more before the fetch (`B` for a PASSTHROUGH source) and twice the clip estimate before a cut. A `hardlink` sink
-costs no second copy. [`test_the_disk_guard_counts_the_drop_copy_on_the_scratch_volume`] A `prepare_cmd` downloads
-before any check runs.
+costs no second copy. [`test_the_disk_guard_counts_the_drop_copy_on_the_scratch_volume`]
+
+A puller starts only at or above the reserve and only when its folder holds nothing to work on (section 7), but one
+pull is not size-bounded: an `icloudpd` window brings every photo and video of its days. Keep the window small.
 
 ## 12. Parameters
 
@@ -379,7 +398,7 @@ Profiles (set these keys together):
 | F6 | confirmation cannot reach the server, the upload line is slow, or the confirm command cannot start | asset waits | `confirm.timeout_s`; the command's last output in the event log | FAILED with backoff, counted against `confirm.max_timeouts`; clip kept; fix reach, then retry |
 | F7 | a rewritten drop file | duplicate upload | S6 | the sink never rewrites a file in place |
 | F8 | hash or size formula differs from Ente's | confirmation never matches | RUNBOOK step 5 calibration | stop; investigate before any batch |
-| F9 | iCloud sign-in expires (about two months) [A] | the source fails | source error | FAILED; sign in again from Terminal |
+| F9 | iCloud sign-in expires (about two months) [A] | the puller fails | exit 5 of `icloudpd_pull`; the failure streak in the log and in `lofbridge status` | local files are still processed; sign in again from Terminal |
 | F10 | the Mac sleeps | the run pauses | none needed | resumes on the next interval |
 | F11 | Local Network access denied to the LaunchAgent | confirm fails with "no route to host" | confirm error text | run from Terminal |
 | F12 | desktop app runs out of memory on a large clip | the app crashes or stalls | confirm timeout | use the stock-desktop profile, or the `internalUser` flag |

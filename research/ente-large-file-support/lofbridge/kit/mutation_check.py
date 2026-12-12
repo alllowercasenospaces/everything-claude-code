@@ -15,6 +15,7 @@ Exit codes: 0 all killed; 1 a mutant survived or a run ended in an unexpected st
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
 import subprocess
 import sys
@@ -25,6 +26,8 @@ from pathlib import Path
 PIPE = "tests/test_pipeline.py"
 FF = "tests/test_ffmpeg_integration.py"
 VER = "tests/test_verify.py"
+REC = "tests/test_recipes.py"
+WPQ1 = "tests/wp/test_icloudpd_pull.py"
 
 
 @dataclass(frozen=True)
@@ -110,15 +113,16 @@ MUTANTS: tuple[Mutant, ...] = (
     Mutant("B2", "the stop file is ignored", "pipeline.py",
            '        return self._stop or self.paths["stop"].exists()', "        return self._stop", (PIPE,)),
     Mutant("B3", "failed assets are retried without waiting", "pipeline.py",
-           "            if within and self._now() - a.updated >= wait:", "            if within:", (PIPE,)),
+           "            if self._within_budget(a) and self._now() - a.updated >= wait:",
+           "            if self._within_budget(a):", (PIPE,)),
     Mutant("B4", "failed assets are retried without limit", "pipeline.py",
-           "            within = a.failures - timeouts < self.cfg.pipeline.max_failures and timeouts < self.cfg.confirm.max_timeouts",
-           "            within = True", (PIPE,)),
+           "            if self._within_budget(a) and self._now() - a.updated >= wait:",
+           "            if self._now() - a.updated >= wait:", (PIPE,)),
     Mutant("O1", "confirmation timeouts are retried without limit", "pipeline.py",
            " and timeouts < self.cfg.confirm.max_timeouts", "", (PIPE,)),
     Mutant("O2", "confirmation timeouts use up the general failure budget, so a slow line parks the asset", "pipeline.py",
-           "            within = a.failures - timeouts < self.cfg.pipeline.max_failures",
-           "            within = a.failures < self.cfg.pipeline.max_failures", (PIPE,)),
+           "        return a.failures - timeouts < self.cfg.pipeline.max_failures",
+           "        return a.failures < self.cfg.pipeline.max_failures", (PIPE,)),
     Mutant("O3", "a stop request during confirmation counts as a failure and sends the clip back", "pipeline.py",
            '"note", f"clip {crow.index}: stop requested while waiting for confirmation")\n                return',
            '"note", f"clip {crow.index}: stop requested while waiting for confirmation")\n'
@@ -156,7 +160,8 @@ MUTANTS: tuple[Mutant, ...] = (
     Mutant("J2", "join accepts a clip of the wrong size", "join.py",
            '        if not f.is_file() or f.stat().st_size != c["bytes"]:', "        if not f.is_file():", ("tests/test_join.py",)),
     Mutant("F2", "a file that is still being written counts as an original", "adapters/folder.py",
-           "            if self._now() - st.st_mtime < self.settle:", "            if False:", ("tests/test_adapters.py",)),
+           "            if settled and self._now() - st.st_mtime < self.settle:", "            if False:",
+           ("tests/test_adapters.py",)),
     Mutant("F3", "hidden files count as originals", "adapters/folder.py",
            'if not p.is_file() or name.startswith(".") or', "if not p.is_file() or False or", ("tests/test_adapters.py",)),
     Mutant("T1", "an asset may jump from processing to released", "state.py",
@@ -214,6 +219,31 @@ MUTANTS: tuple[Mutant, ...] = (
            "        if True:\n            return names", (PIPE,)),
     Mutant("N3", "the taken-name check minds letter case, which the Mac's file system ignores", "state.py",
            "WHERE lower(filename)=lower(?) AND", "WHERE filename=? AND", (PIPE,)),
+    Mutant("Q1", "the puller starts while local files still wait, so the incoming folder piles up", "pipeline.py",
+           "        if waiting:\n", "        if False:\n", (PIPE,)),
+    Mutant("Q2", "the puller starts although free space is below the reserve", "pipeline.py",
+           "        if free < self.cfg.disk.reserve_bytes:", "        if False:", (PIPE,)),
+    Mutant("Q3", "a failing puller stops the pass, so waiting assets are never taken up", "pipeline.py",
+           '            rep.pull = "failed"', "            raise", (PIPE,)),
+    Mutant("Q4", "a puller with nothing to pull counts as failed", "adapters/folder.py",
+           "        if p.returncode == PULL_NOTHING:", "        if False:", ("tests/test_adapters.py", PIPE)),
+    Mutant("Q5", "a ~ in a command argument is passed on literally", "adapters/base.py",
+           "        argv = [_home(a).format_map(", "        argv = [a.format_map(", ("tests/test_adapters.py",)),
+    Mutant("Q6", "files still being written do not hold the puller back", "adapters/folder.py",
+           "        return list(self._scan(settled=False))", "        return list(self._scan(settled=True))",
+           ("tests/test_adapters.py", PIPE)),
+    Mutant("Q7", "repeated puller failures are not counted", "pipeline.py",
+           '            n = int(streak.get("failures", 0)) + 1', "            n = 1", (PIPE,)),
+    Mutant("R2", "icloudpd_pull advances the window after a failed pull", "recipes/icloudpd_pull.py",
+           "    if p.returncode != 0:\n", "    if False:\n", (WPQ1,)),
+    Mutant("R3", "icloudpd_pull pulls the newest days, which may still be uploading from the phone",
+           "recipes/icloudpd_pull.py", "today - timedelta(days=a.lag_days))", "today)", (WPQ1,)),
+    Mutant("R4", "icloudpd_pull passes a value that icloudpd could read as an option", "recipes/icloudpd_pull.py",
+           '        if not value or value.startswith("-"):', "        if False:", (REC,)),
+    Mutant("R5", "icloudpd may wait for a password on a terminal that nobody watches", "recipes/icloudpd_pull.py",
+           "        p = subprocess.run(cmd, stdin=subprocess.DEVNULL)", "        p = subprocess.run(cmd)", (REC,)),
+    Mutant("R6", "icloudpd_pull leaves ~ unexpanded", "recipes/icloudpd_pull.py",
+           "    return Path(path).expanduser()", "    return Path(path)", (WPQ1,)),
     Mutant("W1", "the drop file is removed straight after the upload, before Ente confirmed the clip", "pipeline.py",
            '        self.store.set_clip_state(row.asset_id, crow.index, C.UPLOADED, upload_ref=ref or "")',
            '        self.sink.withdraw(ref or "", self._clip_meta(row, crow))\n'
@@ -242,7 +272,10 @@ def run_tests(workdir: Path, tests: tuple[str, ...]) -> tuple[str, str]:
     """("killed" | "survived" | "error" | "timeout", the first failing test or a reason)."""
     cmd = [sys.executable, "-m", "pytest", "-x", "-q", "-p", "no:cacheprovider", "-rf", *tests]
     try:
-        p = subprocess.run(cmd, cwd=workdir, capture_output=True, text=True, timeout=RUN_TIMEOUT_S)
+        # No bytecode cache: two mutants of one file can have the same size within the same second, and Python would
+        # then run the previous mutant's cached code.
+        env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+        p = subprocess.run(cmd, cwd=workdir, capture_output=True, text=True, timeout=RUN_TIMEOUT_S, env=env)
     except subprocess.TimeoutExpired:
         return "timeout", f"no result in {RUN_TIMEOUT_S} s (a hang counts as noticed)"
     out = p.stdout + p.stderr

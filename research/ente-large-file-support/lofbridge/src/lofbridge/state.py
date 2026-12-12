@@ -98,7 +98,16 @@ class StateStore:
         CREATE TABLE IF NOT EXISTS clips(asset_id TEXT, idx INT, count INT, filename TEXT, state TEXT, bytes INT,
           sha256 TEXT, path TEXT, upload_ref TEXT, PRIMARY KEY(asset_id, idx));
         CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, asset_id TEXT, kind TEXT, detail TEXT);
+        CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
         """)
+
+    def get_value(self, key, default=None):
+        """A small JSON value that belongs to the run, not to an asset (for example the puller's failure streak)."""
+        r = self.db.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+        return default if r is None else json.loads(r["value"])
+
+    def set_value(self, key, value):
+        self.db.execute("INSERT OR REPLACE INTO settings(key, value) VALUES(?, ?)", (key, json.dumps(value)))
 
     def close(self):
         self.db.close()
