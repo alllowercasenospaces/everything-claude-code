@@ -270,3 +270,21 @@ def test_purge_never_deletes_a_file_outside_the_clip_folder_even_when_the_record
     assert store.get_asset("x").meta["local_path"] != store.clips("x")[0].path
     p._purge(store.get_asset("x"), store.clips("x")[0])
     assert original.exists() and store.clips("x")[0].state == C.PURGED
+
+
+def test_a_cut_clip_that_changed_on_disk_is_cut_again_not_uploaded(tmp_path):
+    """Resume rule: a clip in CUT whose file is missing or changed is cut again (a power cut can leave a short file)."""
+    from pathlib import Path
+    sink = RecordingSink(confirms=(False,))  # the first run is never confirmed: the clip returns to CUT
+    p, store, _src, _s, engine, _root, clock = build(tmp_path, {"A.MOV": 150_000}, sink=sink)
+    p.run_once()
+    row = store.assets_in_state(A.FAILED)[0]
+    clip = store.clips(row.asset_id)[0]
+    assert clip.state == C.CUT
+    Path(clip.path).write_bytes(b"torn")
+    sink.confirms, sink.confirm_calls = [True], 0
+    clock.t += 400
+    cuts_before = len(engine.cuts)
+    assert p.run_once().released == 1
+    assert len(engine.cuts) == cuts_before + 2  # clip 1 again, then clip 2
+    assert all(size != len(b"torn") for _name, size, *_ in sink.uploads)
