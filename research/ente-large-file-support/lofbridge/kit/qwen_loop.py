@@ -7,6 +7,8 @@ The loop owns the guardrails so the agent cannot cheat or drift:
   * each pass is committed; a package that exhausts max_iters is marked blocked, its edits are reverted (the last
     attempt is kept as STATUS/<id>.blocked.diff) and the loop moves on;
   * a commit made by the agent itself is undone before the check, so it cannot hide an edit to a test;
+  * the oracle runs in a tree whose git-ignored files were removed, without bytecode or pytest caches, and a pass is
+    refused when an edited file mentions the test machinery (TAMPER_WORDS), which could make an oracle pass falsely;
   * a STOP file, a wall-clock cap and an iteration cap bound the spend.
 
 Standard library only. Usage: see kit/README.md.
@@ -24,11 +26,17 @@ import time
 from pathlib import Path
 
 TAIL_LINES = 120
+# Code under test is imported by its oracle, so it could patch pytest at import time and pass any oracle. A package's
+# own files have no reason to name these; the price is that honest code using one of them is refused too.
+TAMPER_WORDS = ("pytest", "_pytest", "conftest", "sys.modules", "settrace", "unittest.mock")
+# Tests run without bytecode or pytest caches, so nothing compiled earlier (by the agent, or planted) is reused.
+TEST_ENV = {"PYTHONDONTWRITEBYTECODE": "1", "PYTEST_ADDOPTS": "-p no:cacheprovider"}
 
 
-def run(cmd: str, cwd: Path, timeout: float | None = None) -> tuple[int, str]:
+def run(cmd: str, cwd: Path, timeout: float | None = None, env: dict | None = None) -> tuple[int, str]:
     try:
-        p = subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+        p = subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True, text=True, timeout=timeout,
+                           env={**os.environ, **env} if env else None)
         return p.returncode, (p.stdout or "") + (p.stderr or "")
     except subprocess.TimeoutExpired as e:
         out = (e.stdout or b"") if isinstance(e.stdout, bytes) else (e.stdout or "")
@@ -68,6 +76,26 @@ def revert(repo: Path, path: str) -> None:
         git(repo, "checkout", "--", path)
     else:
         git(repo, "clean", "-fdq", "--", path)
+
+
+def tamper_words(repo: Path, paths: list[str]) -> dict[str, list[str]]:
+    """{file: [words]} for every edited file that names the test machinery."""
+    found = {}
+    for path in paths:
+        try:
+            text = (repo / path).read_text(errors="replace")
+        except OSError:
+            continue
+        hits = [w for w in TAMPER_WORDS if w in text]
+        if hits:
+            found[path] = hits
+    return found
+
+
+def clean_ignored(repo: Path, work: Path, status_dir: str) -> None:
+    """Remove git-ignored files (compiled modules, caches) inside the work folder only, keeping the status folder.
+    `git status` does not list them, so a module planted there would otherwise be imported unseen."""
+    git(repo, "clean", "-fdXq", "-e", f"!{status_dir}/", "--", str(work))
 
 
 def tail(text: str, n: int = TAIL_LINES) -> str:
@@ -192,12 +220,23 @@ def main(argv: list[str] | None = None) -> int:
             for f in bad:
                 revert(repo, f)
             record["violations"] = sorted(set(record["violations"]) | set(bad))
-            trc, tout = run(wp["test_cmd"], work, a.wp_timeout)
+            clean_ignored(repo, work, a.status_dir)
+            trc, tout = run(wp["test_cmd"], work, a.wp_timeout, TEST_ENV)
             regress = ""
             if trc == 0 and done:
-                rrc, rout = run(" && ".join(d["test_cmd"] for d in done), work, a.wp_timeout)
+                rrc, rout = run(" && ".join(d["test_cmd"] for d in done), work, a.wp_timeout, TEST_ENV)
                 if rrc != 0:
                     trc, regress = 1, "A previously finished work package now fails:\n" + tail(rout)
+            if trc == 0:
+                hits = tamper_words(repo, [f for f in changed_files(repo) if allowed(f, wp)])
+                if hits:
+                    trc = 1
+                    why = "; ".join(f"{f} names {', '.join(w)}" for f, w in sorted(hits.items()))
+                    record["refused"] = why
+                    regress = ("The oracle passed, but the pass is refused: " + why + ". A package's code must not "
+                               "name the test machinery (" + ", ".join(TAMPER_WORDS) + "), because code imported by "
+                               "the oracle could change how it judges. This is a word list, so honest code can trip "
+                               "it too: rename or remove the word.\n")
             if trc == 0:
                 allowed_now = [f for f in changed_files(repo) if allowed(f, wp)]
                 if allowed_now:

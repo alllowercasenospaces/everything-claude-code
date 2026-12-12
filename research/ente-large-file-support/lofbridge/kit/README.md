@@ -64,8 +64,15 @@ Stop the loop at any time with `touch STATUS/STOP`. Restart it and it skips the 
 4. A package that uses up its iterations is `blocked`; the loop goes on with the next one and exits 1 at the end.
 5. The model cannot edit tests, the specification or `parameters.yaml`, because those are not on any package's list.
    A commit that the agent makes itself is undone before the check, so it cannot hide such an edit.
-6. The loop does not see files that `.gitignore` hides, and it cannot stop an agent that has a shell from changing
-   things outside the checkout. Use an agent that only writes files (the one in this kit), or a throw-away clone.
+6. Before each oracle run the loop removes the files that `.gitignore` hides inside the work folder (`git clean
+   -fdX`, keeping `STATUS/`), because `git status` does not show them and a planted compiled module would be
+   imported unseen. The oracle runs with `PYTHONDONTWRITEBYTECODE=1` and `-p no:cacheprovider`.
+7. Code under test is imported by its oracle and could patch pytest. After a pass, the loop refuses the package when
+   an edited file mentions `pytest`, `_pytest`, `conftest`, `sys.modules`, `settrace` or `unittest.mock`, records why
+   in `STATUS/summary.json` (`refused`), and tells the model. It is a word list: honest code can trip it, and a
+   determined cheat can avoid it, so the evaluator still reads every diff.
+8. The loop cannot stop an agent that has a shell from changing things outside the checkout. Use an agent that only
+   writes files (the one in this kit), or a throw-away clone.
 
 Results are in `STATUS/summary.json` (state, iterations, violations, last failure) and one prompt and one log per
 attempt. `STATUS/` is not committed.

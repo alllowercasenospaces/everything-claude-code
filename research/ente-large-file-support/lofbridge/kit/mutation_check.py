@@ -35,7 +35,7 @@ DOC = ("tests/test_doctor.py", "tests/test_doctor_more.py")
 class Mutant:
     id: str
     rule: str  # the rule or invariant it breaks, in plain words (S1 to S11 are in docs/SPEC.md)
-    file: str  # relative to src/lofbridge
+    file: str  # relative to src/lofbridge, or to the lofbridge folder when it starts with kit/
     old: str  # must occur exactly once
     new: str
     tests: tuple[str, ...]
@@ -262,6 +262,10 @@ MUTANTS: tuple[Mutant, ...] = (
            '        if row.state == S.PROCESSING and row.meta.get("sha256"):', "        if False:", (PIPE,)),
     Mutant("L3", "a drop folder or scratch inside the source folder is accepted", "cli.py",
            "            if x == y or x in y.parents or y in x.parents:", "            if False:", ("tests/test_cli.py",)),
+    Mutant("K1", "the build loop accepts a package whose code names the test machinery", "kit/qwen_loop.py",
+           "                if hits:\n", "                if False:\n", ("tests/test_kit_loop.py",)),
+    Mutant("K2", "the build loop runs the oracle beside ignored files that git does not show", "kit/qwen_loop.py",
+           "            clean_ignored(repo, work, a.status_dir)\n", "", ("tests/test_kit_loop.py",)),
     Mutant("W1", "the drop file is removed straight after the upload, before Ente confirmed the clip", "pipeline.py",
            '        self.store.set_clip_state(row.asset_id, crow.index, C.UPLOADED, upload_ref=ref or "")',
            '        self.sink.withdraw(ref or "", self._clip_meta(row, crow))\n'
@@ -284,6 +288,10 @@ MUTANTS: tuple[Mutant, ...] = (
 # Not mutated on purpose: the ".icloud" suffix test in FolderSource.discover is redundant with the extension filter
 # (an equivalent mutant), so no test can tell it apart.
 RUN_TIMEOUT_S = 240
+
+
+def source_path(root: Path, m: Mutant) -> Path:
+    return root / m.file if m.file.startswith("kit/") else root / "src" / "lofbridge" / m.file
 
 
 def run_tests(workdir: Path, tests: tuple[str, ...]) -> tuple[str, str]:
@@ -309,7 +317,7 @@ def run_tests(workdir: Path, tests: tuple[str, ...]) -> tuple[str, str]:
 def stale(root: Path, mutants) -> list[str]:
     bad = []
     for m in mutants:
-        text = (root / "src" / "lofbridge" / m.file).read_text()
+        text = source_path(root, m).read_text()
         n = text.count(m.old)
         if n != 1:
             bad.append(f"{m.id}: {m.file} has {n} copies of the mutated text (need exactly 1)")
@@ -346,7 +354,7 @@ def main(argv=None) -> int:
         work = Path(tmp) / "work"
         shutil.copytree(root, work, ignore=shutil.ignore_patterns(".git", "__pycache__", "STATUS", "*.egg-info", ".pytest_cache"))
         for m in chosen:
-            target = work / "src" / "lofbridge" / m.file
+            target = source_path(work, m)
             original = target.read_text()
             target.write_text(original.replace(m.old, m.new))
             try:

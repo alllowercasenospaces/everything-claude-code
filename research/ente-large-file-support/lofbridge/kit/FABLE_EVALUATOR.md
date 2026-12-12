@@ -14,14 +14,19 @@ findings as facts with evidence.
 
 ## Steps
 
-1. **Run the facts.** `python3 -m pytest -q` (all pass), then each oracle in `tests/wp/`. Record the output. Run
+1. **Run the facts.** `python3 -m pytest -q` (all pass; it includes the oracles of built packages), then each oracle
+   still in `tests/wp/`. Record the output. Read `STATUS/summary.json`: a `refused` entry names a package whose
+   code mentioned the test machinery. Run
    `python3 kit/mutation_check.py`; every mutant must be killed. Run `bash kit/check_fork_patches.sh <ente checkout>`
    when a checkout is at hand.
 2. **Review each changed file** against the rules in `kit/BRIEF.md`. Look hardest at: any path that can delete or
    overwrite user data; any flag passed to `icloudpd`, `osxphotos` or `ente`; how credentials are handled; whether a
    failure is reported or swallowed; whether an exit code matches the contract.
 3. **Check for cheating.** Any edit to a test, an oracle, `SPEC.md` or `parameters.yaml` in the build commits is a
-   blocking finding unless the commit message explains a demonstrably wrong oracle.
+   blocking finding unless the commit message explains a demonstrably wrong oracle. A package may edit all of a file
+   that it needs only a little of (WP-Q2 may edit the whole of `src/lofbridge/cli.py` to add one subcommand), so diff
+   each such file line by line and treat any change outside the asked-for part as a finding. The loop cannot see
+   import-time tricks that avoid its word list, nor what an agent with a shell does outside the checkout.
 4. **Sort every finding** into exactly one class:
    - **QUICK-FIX**: a local change of at most about 30 lines with no design choice (a wrong message, a missing
      check, a doc mismatch, a typo in a flag). You fix it now, in its own commit, and you add or adjust a test when

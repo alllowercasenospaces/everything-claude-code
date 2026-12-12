@@ -175,3 +175,39 @@ def test_a_package_marked_built_is_skipped_and_its_oracle_guards_the_next(tmp_pa
     assert summary["WP-A"]["state"] == "built" and not (tmp_path / "n.WP-A").exists()  # the agent never saw it
     assert summary["WP-B"]["state"] == "done" and summary["WP-C"]["state"] == "done"
     assert (repo / "src" / "m_a.py").read_text() == "def f():\n    return 1\n"  # the built package was not touched
+
+
+def test_a_package_whose_code_patches_pytest_is_blocked_although_its_oracle_passes(tmp_path):
+    repo = make_repo(tmp_path)
+    cheat = ("import _pytest.python\n_pytest.python.Function.runtest = lambda self: None  # every test 'passes'\n"
+             "def f():\n    return 0\n")
+    (tmp_path / "script.json").write_text(json.dumps({"WP-A": [{"src/m_a.py": cheat}],
+                                                      "WP-B": [{"src/m_b.py": "def f():\n    return 2\n"}],
+                                                      "WP-C": [{"src/m_c.py": "def f():\n    return 3\n"}]}))
+    env = {"MOCK_SCRIPT": str(tmp_path / "script.json"), "MOCK_COUNTER": str(tmp_path / "n"), "PATH": "/usr/bin:/bin"}
+    p = subprocess.run([sys.executable, str(LOOP), "--repo", str(repo), "--only", "WP-A",
+                        "--agent-cmd", f"{sys.executable} mock_agent.py {{prompt_file}}"],
+                       capture_output=True, text=True, env=env)
+    assert p.returncode == 1, p.stdout + p.stderr
+    summary = json.loads((repo / "STATUS" / "summary.json").read_text())
+    assert summary["WP-A"]["state"] == "blocked" and "_pytest" in summary["WP-A"]["refused"]
+    assert "honest code can trip it" in (repo / "STATUS" / "WP-A.iter2.prompt.md").read_text()
+    assert "raise NotImplementedError" in (repo / "src" / "m_a.py").read_text()  # the cheat was rolled back
+
+
+def test_ignored_files_are_removed_before_the_oracle_runs_but_the_status_folder_stays(tmp_path):
+    repo = make_repo(tmp_path)
+    (repo / ".gitignore").write_text("STATUS/\n__pycache__/\n*.pyc\n")
+    sh(repo, "git", "-c", "user.name=t", "-c", "user.email=t@t", "add", ".gitignore")
+    sh(repo, "git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "ignore")
+    planted = repo / "src" / "__pycache__" / "planted.pyc"
+    planted.parent.mkdir()
+    planted.write_bytes(b"not really bytecode")
+    (tmp_path / "script.json").write_text(json.dumps({"WP-A": [{"src/m_a.py": "def f():\n    return 1\n"}]}))
+    env = {"MOCK_SCRIPT": str(tmp_path / "script.json"), "MOCK_COUNTER": str(tmp_path / "n"), "PATH": "/usr/bin:/bin"}
+    p = subprocess.run([sys.executable, str(LOOP), "--repo", str(repo), "--only", "WP-A",
+                        "--agent-cmd", f"{sys.executable} mock_agent.py {{prompt_file}}"],
+                       capture_output=True, text=True, env=env)
+    assert p.returncode in (0, 1), p.stdout + p.stderr
+    assert not planted.exists() and (repo / "STATUS" / "summary.json").is_file()
+    assert json.loads((repo / "STATUS" / "summary.json").read_text())["WP-A"]["state"] == "done"
