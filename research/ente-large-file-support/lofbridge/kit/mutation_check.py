@@ -242,7 +242,8 @@ MUTANTS: tuple[Mutant, ...] = (
     Mutant("R4", "icloudpd_pull passes a value that icloudpd could read as an option", "recipes/icloudpd_pull.py",
            '        if not value or value.startswith("-"):', "        if False:", (REC,)),
     Mutant("R5", "icloudpd may wait for a password on a terminal that nobody watches", "recipes/icloudpd_pull.py",
-           "        p = subprocess.run(cmd, stdin=subprocess.DEVNULL)", "        p = subprocess.run(cmd)", (REC,)),
+           "        p = subprocess.run(cmd, stdin=subprocess.DEVNULL, timeout=a.max_seconds)",
+           "        p = subprocess.run(cmd, timeout=a.max_seconds)", (REC,)),
     Mutant("R7", "icloudpd_pull lets icloudpd run without a time limit, so only its caller's timeout ends the pull "
            "and icloudpd runs on as an orphan", "recipes/icloudpd_pull.py",
            "stdin=subprocess.DEVNULL, timeout=a.max_seconds)", "stdin=subprocess.DEVNULL)", (WPQ1,)),
