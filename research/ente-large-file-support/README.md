@@ -21,6 +21,11 @@ This directory scopes the problem so that contributors can split the work and ch
 | Translate a catalog identifier into a plan identifier | [parameter-catalog/CROSSWALK.md](parameter-catalog/CROSSWALK.md) |
 | Propose the change upstream | [rfc/](rfc/) |
 | Register the effort in XKCL | [xkcl/](xkcl/) |
+| Choose a way to get large videos into Ente, with options and an effort estimate | [lofbridge/docs/OPTIONS.md](lofbridge/docs/OPTIONS.md) |
+| Run the splitter and uploader on a Mac, step by step | [lofbridge/docs/RUNBOOK.md](lofbridge/docs/RUNBOOK.md) |
+| Read the tool's full specification, parameters and failure modes | [lofbridge/docs/SPEC.md](lofbridge/docs/SPEC.md) |
+| Hand the last coding to a local model, then evaluate and merge it | [lofbridge/kit/README.md](lofbridge/kit/README.md) |
+| Read what GitHub and the articles say about the limit and the workarounds | [continuity/](continuity/) |
 
 ## Evidence labels
 
