@@ -17,7 +17,9 @@ Every number above is a parameter in `parameters.yaml`.
 
 1. lofbridge never deletes anything from your Photos library or iCloud account. Deleting an asset in Photos removes it
    from iCloud on every device.
-2. It never deletes a clip before Ente has confirmed the upload by name, hash and stored size.
+2. It never deletes a clip before Ente has confirmed the upload by name, hash and stored size. (The two unsafe
+   settings, `confirm.required: false` and `trust_handover: true`, skip that proof; lofbridge then leaves the copy
+   in the watched folder alone.)
 3. It never deletes your originals. A folder source leaves them in place or moves them to a folder you name. The one
    exception is a folder that a puller such as `icloudpd` fills with copies: there you may set `release: discard`
    to delete the downloaded copy after Ente confirmed every clip. iCloud keeps the original, and lofbridge refuses
@@ -40,14 +42,17 @@ Read these before the first batch.
 
 - **Confirmed clips leave the watched folder, and their album.** After confirmation lofbridge deletes the clip's
   copy in the folder that the Ente desktop app watches, and the app then moves the stored file to Uncategorized.
-  The file stays in Ente. [V, `test_the_drop_folder_is_empty_again_after_release`]
+  The file stays in Ente. [V, `test_the_drop_folder_is_empty_again_after_release`] Set `sink.withdraw: false` to
+  keep the copies and the album; the watched folder then needs room for everything you upload.
+  [V, `test_withdraw_false_keeps_every_confirmed_clip_in_the_drop_folder`]
 - **Same-named sources get tagged clip names.** When `IMG_0001.MOV` of another year already went through, the clips
   of the next one are named like `IMG_0001-1a2b3c4d.part01of03.MOV` in Ente. The tag comes from the asset id.
   [V, `test_two_sources_with_the_same_file_name_both_reach_ente`]
 - **The disk guard keeps 30 GB free** (`disk.reserve_bytes`) on top of the scratch need, so a 50 GB video wants
   90 GB free before its fetch.
 - **The `icloudpd` puller has not met a real iCloud account.** It was built by hand and tested against a stand-in
-  `icloudpd` only. [U] It downloads every photo and video of its date window, so keep the window small. When
+  `icloudpd` only. [U] It downloads every photo and video of its date window, so keep the window small and leave
+  `pipeline.include_photos` on: a photo that lofbridge skips stays in the incoming folder. When
   `icloudpd` stops partway, the next pass pulls the same window again; a video that was already released comes
   down a second time and stays in the incoming folder, because lofbridge does not process a released asset twice.
 - **Nothing here has run on a Mac or against a real Ente server.** [U] The runbook is the test.

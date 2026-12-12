@@ -77,13 +77,17 @@ been tested only against a stand-in for `icloudpd`, so watch its first runs. [U]
 2. Start from `docs/examples/icloudpd-window.yaml`: it pulls one date window at a time (`--start`, `--window-days`)
    and never the newest days (`--lag-days`), then lets lofbridge cut and upload what arrived. Set `ICLOUD_USERNAME`
    under `macos.env` (or add `--username`). `~` in the arguments is expanded by lofbridge. The puller waits while
-   the incoming folder still holds new or unfinished files, or while free space is below `disk.reserve_bytes`.
+   the incoming folder still holds new or unfinished files, while free space is below `disk.reserve_bytes`, or
+   after `lofbridge stop`. The recipe stops an `icloudpd` that runs longer than `--max-seconds` (five hours by
+   default; keep it below `prepare_timeout_s`) and pulls the same window again on the next pass.
 3. The example sets `release: discard`, which deletes the downloaded copy after Ente confirmed every clip. iCloud keeps
    the original. lofbridge refuses `discard` for a folder that no puller fills, so it cannot delete your own files.
 
 **Check.** Run `lofbridge run --once` with one small window, then again until `status` shows every asset `RELEASED`.
 A video lands in the incoming folder, goes to Ente, and the incoming copy disappears. The log line of each run ends
 with `puller: pulled`, `puller: nothing to pull` or `puller: held back: ...`. Your iCloud library is unchanged.
+The window moves on whenever `icloudpd` exits 0, and nobody has yet seen how a real `icloudpd` exits when its
+session has expired [U]. For the first windows, compare what arrived with what iCloud.com shows for those days.
 
 ## 5. Calibrate the confirmation once
 
@@ -102,10 +106,14 @@ equals `stored_size`. If they differ, stop: confirmation cannot work until you s
 Put two or three real files in `source.root`, then:
 
 ```sh
-lofbridge run --dry-run --config ~/.lofbridge/config.yaml     # shows what would happen
-lofbridge run --once    --config ~/.lofbridge/config.yaml     # does it
-lofbridge status        --config ~/.lofbridge/config.yaml
+lofbridge run --dry-run        --config ~/.lofbridge/config.yaml     # shows what would happen
+lofbridge run --once --limit 0 --config ~/.lofbridge/config.yaml     # does it, for every file
+lofbridge status               --config ~/.lofbridge/config.yaml
 ```
+
+A file that changed in the last two minutes (`source.settle_seconds`) is not picked up yet: if the dry run lists
+nothing, wait and run it again. Without `--limit 0`, one pass takes `pipeline.batch_size` files (one by default),
+which suits the LaunchAgent of step 7.
 
 **Check.** `status` shows every asset as `RELEASED`, the originals are untouched (or moved to `done_dir`), the scratch
 folder holds no clip, the watch folder is empty again, and `~/.lofbridge/manifests/` holds one manifest per asset.

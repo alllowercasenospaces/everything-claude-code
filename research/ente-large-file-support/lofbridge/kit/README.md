@@ -79,7 +79,8 @@ attempt. `STATUS/` is not committed.
 
 ## After the loop
 
-1. `python3 -m pytest -q` and then `python3 kit/mutation_check.py` (under a minute). Both must be clean.
+1. `python3 -m pytest -q` (about a minute) and then `python3 kit/mutation_check.py` (several minutes). Both must
+   be clean.
 2. Give `FABLE_EVALUATOR.md` to the evaluating session, together with the build branch. It fixes what is quick,
    writes `kit/OPUS_TODO.md` for what is not, edits the documentation, and writes its verdict to `kit/EVALUATION.md`.
 3. Hand `kit/OPUS_TODO.md` to a deeper model if it lists anything. Run the evaluator once more afterwards.

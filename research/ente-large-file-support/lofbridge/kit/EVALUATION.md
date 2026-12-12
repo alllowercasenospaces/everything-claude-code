@@ -2,36 +2,80 @@
 
 Verdict: ACCEPT WITH FOLLOW-UPS
 
-The library, its tests and the kit are sound and every check is green. No path was found that deletes an original, a
-clip or anything in iCloud or the Photos library before Ente confirmed it. Two commands could overwrite an original
-with a rebuilt or re-muxed file; both are fixed. One promise is not kept yet: nothing clears the folder that the Ente
-desktop app watches, so the tool does not free a small disk on its own (OT-1). Start an unattended batch only after
-OT-1.
+The library, its tests and the kit are sound, and every gate passes. Two reviews stand behind this verdict: the first
+evaluation of the delivered code, and a final review after a deeper model closed its six items and built the two
+remaining packages by hand. No path was found that deletes an original, or a clip that Ente has not confirmed, or a
+file outside lofbridge's own folders. The follow-ups are one open item (OT-7 in `kit/OPUS_TODO.md`) and the first
+runs on real hardware, which no test here can replace.
 
-**Scope.** The coding loop has not run. There is no `STATUS/summary.json`, no agent log and no build commit, so step 3
-of the brief (cheating in build commits) has nothing to check. This evaluation covers the delivered state: the
-library, the tests, the kit and the documents. The oracles of WP-Q1 and WP-Q2 are red by design.
+**Scope.** The coding loop of the kit has never run: the local-model run could not happen, so there is no
+`STATUS/summary.json` and no agent log to check. WP-Q1 (the `icloudpd` puller) and WP-Q2 (`doctor`) were built by
+hand. Neither has met a real iCloud account or a real Mac.
 
 Evidence labels: [V] verified here, [A] attested by a source, [I] inferred, [U] unknown until tested on the owner's
 hardware.
 
+## Final review
+
+The final review read the seven commits after the tag `pre-opus` (OT-1 to OT-6, WP-Q1, WP-Q2) as claims, attacked
+them with probes outside the repository, and rehearsed the documents on synthetic video.
+
+**Verified here [V].**
+
+- Every delete in the changed code: `FolderSink.withdraw` (only `dest/<clip name>`, only at the clip's size, never a
+  path the pipeline keeps), `Pipeline._purge` (only a CONFIRMED clip, only inside lofbridge's clip folder),
+  `release: discard` (only with a puller, only after RELEASED is reachable, only at the announced size), and
+  `_refetch` (deletes nothing; a copy with another SHA-256 quarantines the asset).
+- The README quick start and RUNBOOK steps 2, 4, 5 and 6, run literally with ffmpeg 6.1 and a stand-in `ente`
+  command that lists what the watched folder received: `plan`, `split`, `join --compare`, `params`, `doctor`,
+  `run --dry-run`, `run --once`, `status`. Clips cut by the pipeline had the same BLAKE2b hashes as clips cut by
+  `split`.
+- A scratch folder wiped in the middle of an asset, with a real cut: the unconfirmed clip stayed in the watched
+  folder, the original was fetched again, and the asset was released with every clip confirmed.
+- The `icloudpd` example configuration against a stand-in `icloudpd`: two windows pulled, cut, confirmed and
+  discarded; the window file advanced only after exit 0; a failing pull was reported in the log and in `status`
+  and left the window where it was; `~` was expanded in the template arguments only.
+
+**Found and fixed in the final review.**
+
+- With `trust_handover: true` or `confirm.required: false`, the new withdraw step deleted each clip from the watched
+  folder the moment it arrived, before the desktop app could upload it. A test had asserted that behaviour. The sink
+  now withdraws only after a proof (mutant W7).
+- A pull that outran `prepare_timeout_s` killed the recipe and left `icloudpd` running unseen. The recipe now stops
+  `icloudpd` itself after `--max-seconds` (mutant R7).
+- After `lofbridge stop`, the next start still ran the puller. A stop request now holds it back (mutant P9).
+- `doctor` passed a machine whose folders overlap, which `run` refuses. The doctor oracle's own fixture had that
+  layout; it now uses three separate folders (mutant D9).
+- RUNBOOK step 6 promised that one `run --once` releases every file; with the default `pipeline.batch_size` it takes
+  one. The step now uses `--limit 0` and names `source.settle_seconds`.
+- New owner's choice: `sink.withdraw: false` keeps confirmed clips in the watched folder and in their album
+  (mutant W8).
+
+**Still unverified [U].**
+
+- A real iPhone HDR or Dolby Vision original, a real Ente server and its album listing, the desktop app's watcher,
+  and anything on macOS (launchd, `caffeinate`, `pmset`, privacy prompts).
+- A real `icloudpd`: its exit code when the session has expired, the modification time it gives a download, and its
+  behaviour without a terminal. The window advances on exit 0, so an `icloudpd` that exits 0 without downloading
+  would skip a window.
+- The build loop of the kit against a real model.
+
 ## Commands run and their results
 
-All on Linux with Python 3.13.18 and ffmpeg 6.1.1, from the `lofbridge` folder, at the last commit of this review.
+All on Linux with Python 3.13 and ffmpeg 6.1, from the `lofbridge` folder, at the last commit of the final review.
 Python 3.11, the declared minimum, was not available here.
 
-- `python3 -m pytest -q`: 286 passed, 4 expected failures (the four open holes below), 0 failed. Before the review:
-  267 passed.
-- `python3 -m pytest -q tests/wp/test_icloudpd_pull.py`: 6 failed, all `NotImplementedError("WP-Q1")`. Red by design.
-- `python3 -m pytest -q tests/wp/test_doctor.py`: 11 failed, all `NotImplementedError`. Red by design.
+- `python3 -m pytest -q`: every test passed; no test is skipped or expected to fail.
+- `python3 kit/mutation_check.py`: every mutant killed, none survived or timed out.
 - `python3 -m pyflakes src kit tests`: no output, exit 0.
-- `python3 kit/mutation_check.py`: 65 mutants, 65 killed, 0 survived, in 48 s. Before the review: 51 of 51.
 - `npx markdownlint-cli 'research/ente-large-file-support/**/*.md' --ignore node_modules`: no output, exit 0.
-- The hygiene search of the task (personal paths, mail addresses, session links) over the whole research folder:
-  only the hygiene test's own patterns, and one unrelated parameter name in the parameter catalogue.
+- The hygiene search (personal paths, mail addresses, session links) over the whole research folder: no hit outside
+  the hygiene test's own patterns.
 - `bash kit/check_fork_patches.sh`: not run; no Ente checkout was at hand.
 
 ## Quick fixes made
+
+First evaluation:
 
 - `6aab0c5` `lofbridge split FILE --out <the file's own folder>` replaced an original below the cut threshold with a
   stream-copied remux. A clip is no longer written over its source.
@@ -59,20 +103,35 @@ Python 3.11, the declared minimum, was not available here.
 - `75b0c32` `lofbridge launchd` without `--config` wrote a plist that named a file which does not exist. It now
   asks for `--config`.
 
+Final review (each is a commit titled as shown):
+
+- `fix(lofbridge): never clear the drop folder after an unproven confirmation`
+- `feat(lofbridge): let the owner keep confirmed clips in the drop folder (sink.withdraw)`
+- `fix(lofbridge): stop icloudpd itself when a pull runs too long`, and
+  `fix(lofbridge): point mutant R5 at the icloudpd call as it now reads`
+- `fix(lofbridge): doctor fails folders that overlap, as run does`
+- `fix(lofbridge): a stop request holds the puller back`
+- `docs(lofbridge): final review, runbook rehearsal and the open item`
+
 ## Opus items
 
-Details and acceptance commands are in `kit/OPUS_TODO.md`.
+Done, one commit each, and checked in the final review:
 
-- OT-1 (blocking for an unattended batch): remove a confirmed clip from the drop folder and count that copy in the
-  disk guard.
-- OT-2: a stop request or a slow upload during confirmation counts as a failure; three of them park the asset; the
-  confirm command's own error text is lost.
-- OT-3: two sources with the same file name produce clips with the same name; the second asset is quarantined.
-- OT-4: an asset without clips can be confirmed; a lost scratch original is never fetched again; the drop folder may
-  lie inside the source folder.
-- OT-5 (blocking for the `icloudpd` route): the puller's exit code 10 stops the pass, `~` is not expanded, and the
-  pull runs before any disk check.
-- OT-6: the build loop cannot see ignored files or import-time tampering in the file a package may edit.
+- OT-1 `41aae6b`: a confirmed clip leaves the drop folder, and the disk guard counts that copy.
+- OT-2 `817f3c5`: a stop request during confirmation is not a failure; timeouts have their own budget
+  (`confirm.max_timeouts`); the confirm command's last words reach the event log.
+- OT-3 `a89cf77`: clips of same-named sources get distinct, stored names; `join` works with them.
+- OT-5 and WP-Q1 `330f7d4`: the `icloudpd` puller, gated by local work and the disk reserve.
+- WP-Q2 `410df7c`: `lofbridge doctor`.
+- OT-4 `deea6b9`: an asset without clips cannot be confirmed; a lost scratch original is fetched again and must have
+  the same SHA-256; overlapping folders are refused.
+- OT-6 `c90f92a`: the build loop removes ignored files before an oracle run and refuses code that names the test
+  machinery.
+
+Open, in `kit/OPUS_TODO.md`:
+
+- OT-7: keep the incoming folder of a puller bounded (a released video that is pulled again, skipped photos, and a
+  streak of failed assets stay there, and only the disk reserve ends the growth).
 
 ## Accepted risks
 
@@ -88,9 +147,15 @@ Details and acceptance commands are in `kit/OPUS_TODO.md`.
   are labelled so in SPEC section 10.
 - [U] Whether the Ente command-line tool reaches its vault key from a LaunchAgent.
 - [V] `trust_handover: true` and `confirm.required: false` release without proof. Both are named unsafe where they
-  are documented, and no example uses them.
+  are documented, and no example uses them. In both modes the copy in the watched folder stays.
+- [V] A puller's folder can grow up to the disk reserve (OT-7). One pull is not size-bounded.
+- [V] The build loop runs `git clean -fdX` inside its work folder, which removes ignored files such as a virtual
+  environment kept there. `kit/README.md` asks for a clean clone.
+- [U] `icloudpd_pull` trusts exit code 0 of `icloudpd` as "the window is complete".
 - [V] The loop cannot contain an agent that has a shell. The kit's own agent only writes allowed files.
-- [V] One slip in this review: a bare `git stash` ran once in the worktree. The entry was this review's own; it was
+- [V] One slip in the final review: the commit that added the `icloudpd` time limit left mutant R5 pointing at a
+  line that had changed, so one test failed for one commit; the next commit corrects it.
+- [V] One slip in the first evaluation: a bare `git stash` ran once in the worktree. The entry was this review's own; it was
   applied again by its hash and dropped at once, and no other entry was touched.
 
 ## Safe to run on real data
@@ -99,5 +164,13 @@ Yes, for RUNBOOK steps 2 to 6 with `release: leave` or `release: move`: no code 
 is deleted only after confirmation by name, hash and stored size. The first test to run is RUNBOOK step 2,
 `lofbridge split` on one real iPhone HDR original into an empty folder, then step 5 (calibrate the confirmation).
 
-No, not yet, for an unattended batch (step 7): the watch folder fills the disk until OT-1 is done. No, for the
-`icloudpd` route: WP-Q1 is not built, and OT-5 must come with it.
+Yes, with a watch on the first night, for an unattended batch (step 7) once steps 2 to 6 passed on real files. The
+watched folder now empties itself after each confirmation, so a small disk is freed between files. What remains [U]
+is the Mac itself: whether the LaunchAgent reaches the Ente command-line tool's vault key and the local network.
+Read the log after the first two starts.
+
+With care, for the `icloudpd` route: its safety rests on what was verified (no delete option and no password can
+reach `icloudpd`; `discard` removes only a downloaded copy after every clip is confirmed; iCloud keeps the
+original), but the puller has never met a real account. Run the first windows by hand with `--window-days 1`,
+compare what arrived with iCloud.com, and do not leave it unattended before OT-7 is done or the disk has room for
+several windows.

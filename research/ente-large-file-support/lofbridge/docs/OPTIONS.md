@@ -97,7 +97,8 @@ takes one file per start and starts every 15 minutes, which adds up to 15 minute
 Scratch need stays near the source size plus one clip: about 60 GB for a 50 GB video. The disk guard also keeps
 `disk.reserve_bytes` (30 GB) free, so it wants 90 GB free before it fetches that video. When the folder the desktop
 app watches lies on the same disk, the guard counts the copy of the clip there too (about 100 GB free for that video),
-and lofbridge deletes that copy once Ente confirmed the clip.
+and lofbridge deletes that copy once Ente confirmed the clip. With `sink.withdraw: false` the copies stay, and the
+watched folder needs room for every clip you upload.
 
 ## Recommended order for tonight
 
@@ -107,7 +108,7 @@ and lofbridge deletes that copy once Ente confirmed the clip.
    large files need no cutting at all.
 3. Install the Rust Ente CLI, log it in, and run `python -m lofbridge.confirm_ente --print --file CLIP` against one
    test upload to confirm that the hash and stored size match what Ente lists.
-4. Point `lofbridge run --once` at a folder holding two or three real files. Inspect the manifests.
+4. Point `lofbridge run --once --limit 0` at a folder holding two or three real files. Inspect the manifests.
 5. Install the LaunchAgent and run one overnight batch on AC power with the lid open.
 
 ## Questions that change the plan

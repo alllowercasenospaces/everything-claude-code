@@ -28,7 +28,7 @@ kit/                      this kit; not part of the library
 ```
 
 Run one oracle with `python3 -m pytest -q tests/wp/test_<name>.py` and the default suite with
-`python3 -m pytest -q`. A full run takes about 25 seconds.
+`python3 -m pytest -q`. A full run takes about a minute.
 
 ## Rules that never bend
 
