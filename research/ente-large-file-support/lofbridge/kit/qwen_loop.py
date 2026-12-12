@@ -4,7 +4,9 @@
 The loop owns the guardrails so the agent cannot cheat or drift:
   * the agent may edit only the files a work package allows (edit_globs); anything else is reverted;
   * a work package passes only when its test command exits 0 and no earlier work package regresses;
-  * each pass is committed; a package that exhausts max_iters is marked blocked and the loop moves on;
+  * each pass is committed; a package that exhausts max_iters is marked blocked, its edits are reverted (the last
+    attempt is kept as STATUS/<id>.blocked.diff) and the loop moves on;
+  * a commit made by the agent itself is undone before the check, so it cannot hide an edit to a test;
   * a STOP file, a wall-clock cap and an iteration cap bound the spend.
 
 Standard library only. Usage: see kit/README.md.
@@ -174,8 +176,13 @@ def main(argv: list[str] | None = None) -> int:
             prompt_file.write_text(build_prompt(brief, wp, previous))
             cmd = a.agent_cmd.format(prompt_file=shlex.quote(str(prompt_file)), repo=shlex.quote(str(repo)),
                                      work=shlex.quote(str(work)))
+            head = git(repo, "rev-parse", "HEAD")[1].strip()
             rc, out = run(cmd, work, a.wp_timeout)
             (status_dir / f"{wid}.iter{n}.agent.log").write_text(out)
+            if git(repo, "rev-parse", "HEAD")[1].strip() != head:
+                # An agent that commits (some do by default) would hide its edits from the check below, tests included.
+                git(repo, "reset", "-q", "--mixed", head)
+                record["violations"] = sorted(set(record["violations"]) | {"(the agent made a commit; it was undone)"})
             bad = [f for f in changed_files(repo) if not is_status(f) and not allowed(f, wp)]
             for f in bad:
                 revert(repo, f)
@@ -200,6 +207,11 @@ def main(argv: list[str] | None = None) -> int:
             record["last_failure"] = tail(previous, 40)
         else:
             record["state"] = "blocked"
+            left = [f for f in changed_files(repo) if allowed(f, wp)]
+            if left:  # keep the last attempt for a reader, then start the next package from the committed state
+                (status_dir / f"{wid}.blocked.diff").write_text(git(repo, "diff", "--", *left)[1])
+                for f in left:
+                    revert(repo, f)
         save()
     save()
     states = {k: v.get("state") for k, v in summary.items()}

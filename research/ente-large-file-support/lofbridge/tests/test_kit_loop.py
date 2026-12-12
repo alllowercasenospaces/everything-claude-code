@@ -126,3 +126,30 @@ def test_loop_works_inside_a_sub_folder_of_a_larger_checkout_and_refuses_a_dirty
     assert "feat(lofbridge): WP-A module a" in sh(outer, "git", "log", "--format=%s")
     assert (outer / "README.md").read_text() == "other project\n"  # an edit outside the work folder was reverted
     assert "../../README.md" not in summary["WP-A"]["violations"] and "README.md" in summary["WP-A"]["violations"]
+
+
+def test_a_commit_by_the_agent_is_undone_and_a_blocked_package_leaves_the_tree_clean(tmp_path):
+    """Some agents commit by default. A committed edit to a test is invisible to `git status`, so the loop must undo
+    the commit before it checks which files changed. A package that ends blocked must not leave its edits behind."""
+    repo = make_repo(tmp_path)
+    (repo / "committer.py").write_text(textwrap.dedent('''
+        import subprocess
+        from pathlib import Path
+        Path("tests/test_a.py").write_text("def test_f():\\n    assert True\\n")
+        Path("src/m_a.py").write_text("def f():\\n    return 0\\n")
+        subprocess.run(["git", "-c", "user.name=a", "-c", "user.email=a@a", "commit", "-qam", "cheat"], check=True)
+    '''))
+    sh(repo, "git", "-c", "user.name=t", "-c", "user.email=t@t", "add", "-A")
+    sh(repo, "git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "add the committing agent")
+    p = subprocess.run([sys.executable, str(LOOP), "--repo", str(repo), "--only", "WP-A", "--max-iters", "2",
+                        "--agent-cmd", f"{sys.executable} committer.py"],
+                       capture_output=True, text=True, env={"PATH": "/usr/bin:/bin"})
+    assert p.returncode == 1, p.stdout + p.stderr
+    record = json.loads((repo / "STATUS" / "summary.json").read_text())["WP-A"]
+    assert record["state"] == "blocked"  # the weakened test was reverted, so the package did not pass
+    assert "tests/test_a.py" in record["violations"] and any("commit" in v for v in record["violations"])
+    assert "assert f() == 1" in (repo / "tests" / "test_a.py").read_text()
+    assert "cheat" not in sh(repo, "git", "log", "--format=%s")
+    assert "NotImplementedError" in (repo / "src" / "m_a.py").read_text()  # the failed attempt was rolled back
+    assert "return 0" in (repo / "STATUS" / "WP-A.blocked.diff").read_text()  # and kept for a reader
+    assert [ln for ln in sh(repo, "git", "status", "--porcelain").splitlines() if "STATUS" not in ln and "__pycache__" not in ln] == []

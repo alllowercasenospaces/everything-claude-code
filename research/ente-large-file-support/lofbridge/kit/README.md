@@ -55,12 +55,17 @@ Stop the loop at any time with `touch STATUS/STOP`. Restart it and it skips the 
 
 ### What the loop guarantees
 
-1. Each attempt starts from the committed state plus the last failure text, so a bad attempt cannot poison the next.
+1. Each attempt of a package continues from the files the previous attempt left, plus the failure text. A package
+   that ends `blocked` has its edits reverted (the last attempt is kept as `STATUS/<id>.blocked.diff`), so the next
+   package starts from the committed state.
 2. Files outside the package's `edit_globs` are reverted after every attempt, and the report lists them.
 3. A package is `done` only when its oracle passes and `python3 -m pytest -q` passes as a whole, so a change cannot
    quietly break an earlier package. Each pass becomes a commit on the build branch.
 4. A package that uses up its iterations is `blocked`; the loop goes on with the next one and exits 1 at the end.
 5. The model cannot edit tests, the specification or `parameters.yaml`, because those are not on any package's list.
+   A commit that the agent makes itself is undone before the check, so it cannot hide such an edit.
+6. The loop does not see files that `.gitignore` hides, and it cannot stop an agent that has a shell from changing
+   things outside the checkout. Use an agent that only writes files (the one in this kit), or a throw-away clone.
 
 Results are in `STATUS/summary.json` (state, iterations, violations, last failure) and one prompt and one log per
 attempt. `STATUS/` is not committed.
