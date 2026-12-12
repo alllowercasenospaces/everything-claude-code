@@ -45,3 +45,13 @@ def test_without_the_retry_a_data_track_failure_is_an_error(tmp_path):
     with pytest.raises(SplitError, match="could not write the track"):
         cut_clip("in.MOV", SPEC, tmp_path, "c.MOV", settings, run=fake_run(calls, fail_when=lambda n: True))
     assert len(calls) == 1 and not list(tmp_path.glob("*.partial"))
+
+
+def test_a_clip_is_never_written_over_its_own_source(tmp_path):
+    """A source below the cut threshold yields one clip that keeps the source's name; `--out` may be its own folder."""
+    src = tmp_path / "c.MOV"
+    src.write_bytes(b"the original")
+    calls = []
+    with pytest.raises(SplitError, match="over its own source"):
+        cut_clip(src, ClipSpec(1, 1, 0.0, 12.0, 0.0, 12.0, 1, 0.0), tmp_path, "c.MOV", SplitSettings(), run=fake_run(calls))
+    assert calls == [] and src.read_bytes() == b"the original" and not list(tmp_path.glob("*.partial"))

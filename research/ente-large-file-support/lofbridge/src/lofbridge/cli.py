@@ -87,7 +87,11 @@ def cmd_split(args) -> int:
         name = clip_filename(src.name, spec.index, spec.count)
         ct = clip_creation_time(facts.get("creation_time"), spec.start, spec.index) if facts.get("creation_time") else None
         md = clip_metadata(facts.get("tags", {}), spec.start, spec.index) if cfg.split.set_clip_creation_time else {}
-        res = engine.cut(src, spec, out, name, metadata=md, creation_time=ct)
+        try:
+            res = engine.cut(src, spec, out, name, metadata=md, creation_time=ct)
+        except SplitError as e:
+            print(f"cannot split {src.name}: {e}", file=sys.stderr)
+            return 2
         problems = engine.check(index, facts, out / name, spec)
         for w in engine.last_warnings:
             if f"note: {w}" not in notes:

@@ -98,6 +98,8 @@ def cut_clip(src, spec: ClipSpec, out_dir, filename: str, settings: SplitSetting
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     final = out_dir / filename
+    if final.resolve() == Path(src).resolve():  # one clip keeps the source's name: never replace the original
+        raise SplitError(f"refusing to write the clip over its own source {final}; choose another output folder")
     tmp = out_dir / (filename + ".partial")
     container = container_for(filename)
     err = ""
