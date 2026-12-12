@@ -121,6 +121,9 @@ class FolderSink:
         final = self.dest / clip.filename
         if final.is_file() and final.stat().st_size == clip.bytes:
             return str(final)  # already handed over; touching it again could make a watcher upload it twice
+        if final.exists():
+            raise IntegrityError(f"{final} already exists and is not this clip ({clip.bytes} bytes expected); a drop "
+                                 "file in place is never rewritten, so a human must look")
         tmp = self.staging / f"{clip.filename}.lofbridge-tmp"
         tmp.unlink(missing_ok=True)
         if self.mode == "hardlink":

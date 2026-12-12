@@ -177,3 +177,16 @@ def test_folder_sink_maps_the_confirm_exit_codes(tmp_path):
     with pytest.raises(AdapterError) as e:
         sink(7).confirm("ref", CLIP)
     assert not isinstance(e.value, IntegrityError)
+
+
+def test_folder_sink_never_replaces_a_different_file_that_holds_the_clips_name(tmp_path):
+    """Two sources with the same file name (IMG_0001.MOV of two years) give clips with the same name. The second must
+    not overwrite the first in the watched folder: the watcher may already have taken it in (S6)."""
+    watch = tmp_path / "watch"
+    other = write_file(watch / "X.part01of02.MOV", 33)  # another asset's clip, already in place
+    before = other.read_bytes()
+    clip = write_file(tmp_path / "scratch" / "X.part01of02.MOV", 10)
+    with pytest.raises(IntegrityError, match="never rewritten"):
+        FolderSink(str(watch)).upload(clip, CLIP)
+    assert other.read_bytes() == before and clip.exists()
+    assert not list((tmp_path / "watch.staging").glob("*"))  # nothing was staged either
