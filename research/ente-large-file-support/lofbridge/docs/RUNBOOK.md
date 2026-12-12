@@ -117,10 +117,11 @@ line every 15 minutes.
 Download the clips and the manifest (`~/.lofbridge/manifests/<asset>.clipset.json`) into one folder, then:
 
 ```sh
-lofbridge join IMG_0001.MOV.clipset.json --dir ./clips --out IMG_0001.MOV --compare /path/to/original/IMG_0001.MOV
+lofbridge join IMG_0001.MOV.clipset.json --dir ./clips --out rebuilt/IMG_0001.MOV --compare /path/to/original/IMG_0001.MOV
 ```
 
-`join` refuses a clip whose size or SHA-256 differs from the manifest. With `--compare` it proves that every video and
+`join` never overwrites a file: `--out` must name a file that does not exist yet. It refuses a clip whose size or
+SHA-256 differs from the manifest. With `--compare` it proves that every video and
 audio packet equals the original; without the original, it still checks every clip against the manifest.
 
 ## Troubleshooting

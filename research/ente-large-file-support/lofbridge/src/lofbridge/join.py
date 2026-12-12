@@ -62,6 +62,8 @@ def _video_cut_time(packets, length: float) -> float:
 
 def join_clips(manifest: dict, clips_dir, out_path, *, ffmpeg: str = "ffmpeg", ffprobe: str = "ffprobe",
                verify_hashes: bool = True) -> JoinReport:
+    if Path(out_path).exists():  # the output may be the original that --compare names: never replace a file
+        raise JoinError(f"{out_path} already exists; join never overwrites a file, choose another --out")
     problems = validate_manifest(manifest)
     if problems:
         raise JoinError("the manifest is not valid: " + "; ".join(problems[:3]))

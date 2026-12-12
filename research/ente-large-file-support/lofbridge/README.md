@@ -41,7 +41,7 @@ python3 -m pip install -e .[dev]
 python3 -m pytest                               # the ffmpeg tests need ffmpeg with libx265 and aac
 lofbridge plan  IMG_0001.MOV                    # show the cuts
 lofbridge split IMG_0001.MOV --out clips        # cut, verify, write a manifest
-lofbridge join  clips/IMG_0001.MOV.clipset.json --out IMG_0001.MOV --compare IMG_0001.MOV   # rebuild and prove it
+lofbridge join  clips/IMG_0001.MOV.clipset.json --out rebuilt/IMG_0001.MOV --compare IMG_0001.MOV   # rebuild and prove it
 ```
 
 The [runbook](docs/RUNBOOK.md) takes you from there to an unattended run. The [options page](docs/OPTIONS.md) compares

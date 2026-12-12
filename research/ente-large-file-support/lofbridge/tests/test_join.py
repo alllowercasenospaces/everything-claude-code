@@ -96,3 +96,15 @@ def test_join_checks_clip_sizes_even_when_hash_checking_is_off(split_set, tmp_pa
     victim.write_bytes(victim.read_bytes() + b"\0")  # one extra byte
     with pytest.raises(JoinError, match="wrong size"):
         join_clips(manifest, work, tmp_path / "bad.MOV", verify_hashes=False)
+
+
+def test_join_never_overwrites_an_existing_file(tmp_path, capsys):
+    """`--out` may name the original itself (README quick start, before it was corrected): the file must survive."""
+    original = tmp_path / "IMG_0001.MOV"
+    original.write_bytes(b"the original")
+    with pytest.raises(JoinError, match="already exists"):
+        join_clips({"clips": []}, tmp_path, original)
+    manifest = tmp_path / "m.clipset.json"
+    manifest.write_text("{}")
+    assert main(["join", str(manifest), "--out", str(original), "--compare", str(original)]) == 2
+    assert "already exists" in capsys.readouterr().err and original.read_bytes() == b"the original"
