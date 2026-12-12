@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+"""Drive a coding agent through work packages, one fresh agent session per attempt.
+
+The loop owns the guardrails so the agent cannot cheat or drift:
+  * the agent may edit only the files a work package allows (edit_globs); anything else is reverted;
+  * a work package passes only when its test command exits 0 and no earlier work package regresses;
+  * each pass is committed; a package that exhausts max_iters is marked blocked and the loop moves on;
+  * a STOP file, a wall-clock cap and an iteration cap bound the spend.
+
+Standard library only. Usage: see kit/README.md.
+"""
+from __future__ import annotations
+
+import argparse
+import fnmatch
+import json
+import os
+import shlex
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+TAIL_LINES = 120
+
+
+def run(cmd: str, cwd: Path, timeout: float | None = None) -> tuple[int, str]:
+    try:
+        p = subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+        return p.returncode, (p.stdout or "") + (p.stderr or "")
+    except subprocess.TimeoutExpired as e:
+        out = (e.stdout or b"") if isinstance(e.stdout, bytes) else (e.stdout or "")
+        return 124, (out.decode() if isinstance(out, bytes) else out) + f"\n[loop] timed out after {timeout}s"
+
+
+def git(repo: Path, *args: str) -> tuple[int, str]:
+    p = subprocess.run(["git", "-c", "user.name=qwen-loop", "-c", "user.email=qwen-loop@localhost", *args],
+                       cwd=repo, capture_output=True, text=True)
+    return p.returncode, (p.stdout or "") + (p.stderr or "")
+
+
+def changed_files(repo: Path) -> list[str]:
+    p = subprocess.run(["git", "status", "--porcelain=v1", "-z", "-uall"], cwd=repo, capture_output=True, text=True)
+    parts = p.stdout.split("\0")
+    files, i = [], 0
+    while i < len(parts):
+        entry = parts[i]
+        i += 1
+        if len(entry) < 4:
+            continue
+        code, path = entry[:2], entry[3:]
+        files.append(path)
+        if code[0] in "RC":  # a rename lists the old path as the next field
+            i += 1
+    return files
+
+
+def permitted(path: str, globs: list[str]) -> bool:
+    return any(fnmatch.fnmatch(path, g) for g in globs)
+
+
+def revert(repo: Path, path: str) -> None:
+    rc, _ = git(repo, "ls-files", "--error-unmatch", path)
+    if rc == 0:
+        git(repo, "checkout", "--", path)
+    else:
+        git(repo, "clean", "-fdq", "--", path)
+
+
+def tail(text: str, n: int = TAIL_LINES) -> str:
+    return "\n".join(text.splitlines()[-n:])
+
+
+def build_prompt(brief: str, wp: dict, previous: str | None) -> str:
+    parts = [brief.strip(), f"## Work package {wp['id']}: {wp['title']}", wp["prompt"].strip(),
+             "## Files you may edit", "\n".join(f"- {g}" for g in wp["edit_globs"]),
+             "Edits to any other file are reverted automatically.",
+             "## How you are judged", f"`{wp['test_cmd']}` must exit 0. Do not edit tests, SPEC.md or parameters.yaml."]
+    if previous:
+        parts += ["## Result of your previous attempt (fix this, do not start over)", previous]
+    return "\n\n".join(parts) + "\n"
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--repo", default=".")
+    ap.add_argument("--wp-file", default="kit/workpackages.json")
+    ap.add_argument("--brief", default="kit/BRIEF.md")
+    ap.add_argument("--agent-cmd", default=os.environ.get("AGENT_CMD", ""),
+                    help="shell command; placeholders {prompt_file} and {repo}; it must edit files in the repo")
+    ap.add_argument("--status-dir", default="STATUS")
+    ap.add_argument("--branch", default="")
+    ap.add_argument("--only", default="", help="comma-separated work package ids")
+    ap.add_argument("--max-iters", type=int, default=0, help="override each package's max_iters")
+    ap.add_argument("--wp-timeout", type=float, default=1800.0)
+    ap.add_argument("--total-timeout", type=float, default=8 * 3600.0)
+    ap.add_argument("--dry-run", action="store_true")
+    a = ap.parse_args(argv)
+
+    repo = Path(a.repo).resolve()
+    status_dir = repo / a.status_dir
+    status_dir.mkdir(exist_ok=True)
+    wps = json.loads((repo / a.wp_file).read_text())
+    brief = (repo / a.brief).read_text() if (repo / a.brief).exists() else ""
+    only = {x for x in a.only.split(",") if x}
+    summary_path = status_dir / "summary.json"
+    summary: dict = json.loads(summary_path.read_text()) if summary_path.exists() else {}
+    if a.dry_run:
+        for wp in wps:
+            print(wp["id"], wp["title"], "->", wp["test_cmd"])
+        return 0
+    if not a.agent_cmd:
+        print("no agent command: pass --agent-cmd or set AGENT_CMD", file=sys.stderr)
+        return 2
+    if a.branch:
+        if git(repo, "rev-parse", "--verify", a.branch)[0] == 0:
+            git(repo, "checkout", a.branch)
+        else:
+            git(repo, "checkout", "-b", a.branch)
+
+    t0 = time.time()
+    done: list[dict] = [wp for wp in wps if summary.get(wp["id"], {}).get("state") == "done"]
+
+    def save() -> None:
+        summary_path.write_text(json.dumps(summary, indent=2, sort_keys=True))
+
+    for wp in wps:
+        wid = wp["id"]
+        if only and wid not in only:
+            continue
+        if summary.get(wid, {}).get("state") == "done":
+            continue
+        unmet = [d for d in wp.get("depends_on", []) if summary.get(d, {}).get("state") != "done"]
+        if unmet:
+            summary[wid] = {"state": "skipped", "reason": f"unmet dependencies: {unmet}"}
+            save()
+            continue
+        max_iters = a.max_iters or wp.get("max_iters", 6)
+        previous: str | None = None
+        record = {"state": "running", "iterations": 0, "violations": []}
+        summary[wid] = record
+        for n in range(1, max_iters + 1):
+            if (status_dir / "STOP").exists() or time.time() - t0 > a.total_timeout:
+                record["state"] = "stopped"
+                save()
+                return 3
+            record["iterations"] = n
+            prompt_file = status_dir / f"{wid}.iter{n}.prompt.md"
+            prompt_file.write_text(build_prompt(brief, wp, previous))
+            cmd = a.agent_cmd.format(prompt_file=shlex.quote(str(prompt_file)), repo=shlex.quote(str(repo)))
+            rc, out = run(cmd, repo, a.wp_timeout)
+            (status_dir / f"{wid}.iter{n}.agent.log").write_text(out)
+            bad = [f for f in changed_files(repo) if not f.startswith(a.status_dir) and not permitted(f, wp["edit_globs"])]
+            for f in bad:
+                revert(repo, f)
+            record["violations"] = sorted(set(record["violations"]) | set(bad))
+            trc, tout = run(wp["test_cmd"], repo, a.wp_timeout)
+            regress = ""
+            if trc == 0 and done:
+                rrc, rout = run(" && ".join(d["test_cmd"] for d in done), repo, a.wp_timeout)
+                if rrc != 0:
+                    trc, regress = 1, "A previously finished work package now fails:\n" + tail(rout)
+            if trc == 0:
+                allowed_now = [f for f in changed_files(repo) if permitted(f, wp["edit_globs"])]
+                if allowed_now:
+                    git(repo, "add", "--", *allowed_now)
+                    git(repo, "commit", "-m", f"feat(lofbridge): {wid} {wp['title']}")
+                record["state"] = "done"
+                done.append(wp)
+                break
+            previous = (f"agent exit code {rc}\n" if rc else "") + (
+                f"You edited files outside the allowed list and they were reverted: {bad}\n" if bad else "") + \
+                regress + tail(tout)
+            record["last_failure"] = tail(previous, 40)
+        else:
+            record["state"] = "blocked"
+        save()
+    save()
+    states = {k: v.get("state") for k, v in summary.items()}
+    print(json.dumps(states, indent=2))
+    return 0 if all(s == "done" for s in states.values()) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

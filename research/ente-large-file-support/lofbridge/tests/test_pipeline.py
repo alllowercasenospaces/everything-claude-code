@@ -1,0 +1,195 @@
+"""Oracle for the pipeline: ordering, safety invariants, resume, disk guard, dry run."""
+import json
+
+import pytest
+from fakes import Clock, FakeEngine, RecordingSink, make_cfg, write_file
+
+from lofbridge.adapters.folder import FolderSource
+from lofbridge.config import ConfigError, ConfirmConfig, DiskConfig, PipelineConfig
+from lofbridge.manifest import validate_manifest
+from lofbridge.pipeline import Locked, Pipeline, run_lock
+from lofbridge.state import AssetState as A
+from lofbridge.state import ClipState as C
+from lofbridge.state import StateStore
+
+
+def build(tmp_path, sizes, *, sink=None, cfg=None, engine=None, clock=None, **srcopts):
+    root = tmp_path / "originals"
+    for name, size in sizes.items():
+        write_file(root / name, size)
+    cfg = cfg or make_cfg(tmp_path)
+    clock = clock or Clock()
+    store = StateStore(":memory:", clock=clock.now)
+    source = FolderSource(str(root), settle_seconds=0, **srcopts)
+    sink = sink or RecordingSink(watch_dir=cfg.paths.resolve()["scratch"])
+    engine = engine or FakeEngine()
+    p = Pipeline(cfg, store, source, sink, engine, sleep=clock.sleep, now=clock.now)
+    return p, store, source, sink, engine, root, clock
+
+
+def scratch_files(p):
+    s = p.paths["scratch"]
+    return sorted(x.name for x in s.rglob("*") if x.is_file()) if s.exists() else []
+
+
+def test_small_files_pass_through_untouched_and_are_released(tmp_path):
+    p, store, _src, sink, engine, root, _ = build(tmp_path, {"IMG_1.MOV": 50_000, "IMG_2.HEIC": 20_000})
+    rep = p.run_once()
+    assert (rep.processed, rep.released, rep.failed) == (2, 2, 0)
+    assert sorted(u[0] for u in sink.uploads) == ["IMG_1.MOV", "IMG_2.HEIC"]
+    assert engine.cuts == [] and engine.probes == 0  # no ffmpeg work for files under the threshold
+    assert (root / "IMG_1.MOV").exists() and (root / "IMG_2.HEIC").exists()  # originals are never deleted
+    assert store.summary() == {"RELEASED": 2}
+    assert len(list(p.paths["manifests"].glob("*.clipset.json"))) == 2
+
+
+def test_big_video_is_cut_in_order_with_one_clip_on_disk_at_a_time(tmp_path):
+    p, store, _src, sink, engine, root, _ = build(tmp_path, {"BIG.MOV": 250_000})
+    rep = p.run_once()
+    assert rep.released == 1
+    names = [u[0] for u in sink.uploads]
+    assert names == [f"BIG.part0{i}of03.MOV".replace("of03", f"of0{len(names)}") for i in range(1, len(names) + 1)]
+    assert len(names) >= 3
+    assert sink.max_clip_files_seen == 1  # streaming: the previous clip is purged before the next is cut
+    assert scratch_files(p) == []  # no clip, no scratch copy left behind
+    assert (root / "BIG.MOV").stat().st_size == 250_000
+    manifest = json.loads(next(p.paths["manifests"].glob("*.clipset.json")).read_text())
+    assert validate_manifest(manifest) == [] and "warnings" not in manifest
+    assert [c["filename"] for c in manifest["clips"]] == names
+    assert all(u[1] <= 100_000 for u in sink.uploads)  # every clip is within clip_max
+
+
+def test_a_video_just_over_the_threshold_is_cut_in_half(tmp_path):
+    p, _store, _src, sink, _engine, _root, _clock = build(tmp_path, {"HALF.MOV": 150_000})
+    p.run_once()
+    assert [u[0] for u in sink.uploads] == ["HALF.part01of02.MOV", "HALF.part02of02.MOV"]
+
+
+def test_clip_capture_times_follow_the_timeline(tmp_path):
+    p, store, _src, sink, engine, *_ = build(tmp_path, {"BIG.MOV": 250_000})
+    p.run_once()
+    first, second = engine.cuts[0], engine.cuts[1]
+    assert first[2] == {"creation_time": "2026-12-01T09:00:00Z"}  # the first clip keeps the source's own time
+    assert "com.apple.quicktime.creationdate" in second[2] and second[2]["creation_time"] > "2026-12-01T09:00:00Z"
+    assert first[3] < second[3]  # increasing capture times, so Ente sorts the clips in order
+
+
+def test_nothing_is_purged_or_released_until_ente_confirms(tmp_path):
+    clock = Clock()
+    sink = RecordingSink(confirms=(False,))
+    p, store, _src, _s, engine, root, _ = build(tmp_path, {"BIG.MOV": 250_000}, sink=sink, clock=clock)
+    rep = p.run_once()
+    row = store.get_asset(store.assets_in_state(A.FAILED)[0].asset_id)
+    assert (rep.failed, row.state) == (1, A.FAILED) and "not confirmed" in row.last_error
+    clips = store.clips(row.asset_id)
+    assert clips[0].state == C.CUT  # sent back for re-upload, never PURGED
+    assert (p.paths["scratch"] / "clips").exists() and scratch_files(p)  # the clip file is still there
+    assert clock.t >= 1_000_050  # it polled until the timeout
+
+
+def test_failed_asset_retries_after_backoff_and_does_not_upload_a_confirmed_clip_twice(tmp_path):
+    clock = Clock()
+    sink = RecordingSink(confirms=(False, False, False, False, False, False, True))
+    p, store, *_ = build(tmp_path, {"BIG.MOV": 250_000}, sink=sink, clock=clock)
+    p.run_once()  # confirm times out for clip 1
+    assert store.summary() == {"FAILED": 1}
+    assert p.run_once().processed == 0  # backoff not elapsed yet
+    clock.t += 301
+    rep = p.run_once()
+    assert rep.released == 1
+    assert [u[0] for u in sink.uploads].count("BIG.part01of03.MOV") + [u[0] for u in sink.uploads].count("BIG.part01of02.MOV") == 2
+
+
+def test_resume_after_a_crash_between_upload_and_confirm_confirms_without_uploading_again(tmp_path):
+    sink = RecordingSink()
+    sink.fail_confirm_with = RuntimeError("power cut")
+    p, store, source, _s, engine, root, clock = build(tmp_path, {"A.MOV": 50_000}, sink=sink)
+    p.run_once()
+    row = store.assets_in_state(A.FAILED)[0]
+    assert store.clips(row.asset_id)[0].state == C.UPLOADED  # upload happened; confirmation did not
+    uploads_before = len(sink.uploads)
+    sink.fail_confirm_with = None
+    clock.t += 400
+    p2 = Pipeline(p.cfg, store, source, sink, engine, sleep=clock.sleep, now=clock.now)
+    assert p2.run_once().released == 1
+    assert len(sink.uploads) == uploads_before  # no duplicate upload
+
+
+def test_a_clip_that_fails_verification_quarantines_the_asset_and_is_not_uploaded(tmp_path):
+    engine = FakeEngine()
+    engine.problems = ["HDR or codec signalling differs from the source"]
+    p, store, _src, sink, *_ = build(tmp_path, {"BIG.MOV": 250_000}, engine=engine)
+    rep = p.run_once()
+    assert (rep.quarantined, sink.uploads) == (1, [])
+    row = store.assets_in_state(A.QUARANTINED)[0]
+    assert "HDR" in row.last_error
+    assert scratch_files(p) == []  # the bad clip was deleted
+
+
+def test_dry_run_reports_policy_and_changes_nothing(tmp_path):
+    p, store, _src, sink, engine, root, _ = build(tmp_path, {"IMG.MOV": 50_000, "HALF.MOV": 150_000, "BIG.MOV": 250_000})
+    rep = p.run_once(dry_run=True)
+    assert len(rep.notes) == 3 and any("cut in half" in n for n in rep.notes) and any("clips" in n for n in rep.notes)
+    assert store.summary() == {} and sink.uploads == [] and not p.paths["scratch"].exists()
+
+
+def test_the_disk_guard_stops_the_run_before_anything_changes(tmp_path):
+    cfg = make_cfg(tmp_path, disk=DiskConfig(reserve_bytes=10**18))
+    p, store, _src, sink, *_ = build(tmp_path, {"BIG.MOV": 250_000}, cfg=cfg)
+    rep = p.run_once()
+    assert rep.stopped == "no room" and sink.uploads == []
+    assert store.summary() == {"DISCOVERED": 1}
+
+
+def test_a_stop_file_pauses_the_run_between_assets(tmp_path):
+    p, _store, *_rest = build(tmp_path, {"A.MOV": 10_000, "B.MOV": 10_000})
+    stop = p.paths["stop"]
+    stop.parent.mkdir(parents=True, exist_ok=True)
+    stop.write_text("")
+    rep = p.run_once()
+    assert rep.stopped == "stop file" and rep.processed == 0
+
+
+def test_batch_size_limits_assets_per_run(tmp_path):
+    cfg = make_cfg(tmp_path, pipeline=PipelineConfig(batch_size=1))
+    p, store, *_ = build(tmp_path, {"A.MOV": 10_000, "B.MOV": 10_000}, cfg=cfg)
+    rep = p.run_once()
+    assert (rep.processed, rep.stopped) == (1, "limit")
+    assert store.summary() == {"RELEASED": 1, "DISCOVERED": 1}
+
+
+def test_a_sink_that_cannot_confirm_is_refused_unless_the_risk_is_accepted(tmp_path):
+    cfg = make_cfg(tmp_path)
+    sink = RecordingSink()
+    sink.can_confirm = False
+    with pytest.raises(ConfigError):
+        build(tmp_path, {"A.MOV": 1_000}, sink=sink, cfg=cfg)
+    risky = make_cfg(tmp_path, confirm=ConfirmConfig(required=False))
+    p, store, *_ = build(tmp_path / "z", {"A.MOV": 1_000}, sink=sink, cfg=risky)
+    assert p.run_once().released == 1
+    assert any("trusting the upload" in e.detail for e in store.events(store.assets_in_state(A.RELEASED)[0].asset_id))
+
+
+def test_size_mismatch_after_fetch_fails_the_asset(tmp_path):
+    p, store, source, *_ = build(tmp_path, {"A.MOV": 10_000})
+    ref = next(iter(source.discover()))
+    store.upsert_asset(ref.asset_id, ref.filename, ref.size_bytes + 5, ref.kind, None, dict(ref.meta))
+    p.process_asset(ref.asset_id)
+    assert store.get_asset(ref.asset_id).state == A.FAILED
+
+
+def test_release_move_keeps_the_original_in_done_dir(tmp_path):
+    done = tmp_path / "done"
+    p, store, _src, sink, _e, root, _ = build(tmp_path, {"A.MOV": 10_000}, release="move", done_dir=str(done))
+    p.run_once()
+    assert not (root / "A.MOV").exists() and (done / "A.MOV").stat().st_size == 10_000
+
+
+def test_the_run_lock_is_exclusive(tmp_path):
+    lock = tmp_path / "run.lock"
+    with run_lock(lock):
+        with pytest.raises(Locked):
+            with run_lock(lock):
+                pass
+    with run_lock(lock):  # released after the first block
+        pass

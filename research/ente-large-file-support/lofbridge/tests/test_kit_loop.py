@@ -1,0 +1,95 @@
+"""The Qwen loop is itself under test, with a mock agent standing in for the model."""
+import json
+import subprocess
+import sys
+import textwrap
+from pathlib import Path
+
+LOOP = Path(__file__).resolve().parents[1] / "kit" / "qwen_loop.py"
+
+MOCK = textwrap.dedent('''
+    import json, os, re, sys
+    from pathlib import Path
+    prompt = Path(sys.argv[1]).read_text()
+    wid = re.search(r"Work package (WP-\\w+)", prompt).group(1)
+    script = json.loads(Path(os.environ["MOCK_SCRIPT"]).read_text())[wid]
+    counter = Path(os.environ["MOCK_COUNTER"] + "." + wid)
+    n = int(counter.read_text()) + 1 if counter.exists() else 1
+    counter.write_text(str(n))
+    step = script[min(n, len(script)) - 1]
+    for path, content in step.items():
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        Path(path).write_text(content)
+''')
+
+
+def sh(cwd, *cmd):
+    return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, check=True).stdout
+
+
+def make_repo(tmp_path):
+    repo = tmp_path / "repo"
+    (repo / "tests").mkdir(parents=True)
+    (repo / "src").mkdir()
+    (repo / "kit").mkdir()
+    for name, val in (("a", 1), ("b", 2), ("c", 3)):
+        (repo / "src" / f"m_{name}.py").write_text("def f():\n    raise NotImplementedError\n")
+        (repo / "tests" / f"test_{name}.py").write_text(
+            f"import sys; sys.path.insert(0, 'src')\nfrom m_{name} import f\n\ndef test_f():\n    assert f() == {val}\n")
+    wps = [{"id": f"WP-{n.upper()}", "title": f"module {n}", "prompt": f"Implement f in src/m_{n}.py.",
+            "edit_globs": [f"src/m_{n}.py"], "test_cmd": f"{sys.executable} -m pytest -q tests/test_{n}.py",
+            "max_iters": 3} for n in "abc"]
+    (repo / "kit" / "workpackages.json").write_text(json.dumps(wps))
+    (repo / "kit" / "BRIEF.md").write_text("# Brief\nBuild the modules.\n")
+    (repo / "mock_agent.py").write_text(MOCK)
+    sh(repo, "git", "init", "-q", "-b", "main")
+    sh(repo, "git", "-c", "user.name=t", "-c", "user.email=t@t", "add", "-A")
+    sh(repo, "git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init")
+    return repo
+
+
+def test_loop_retries_enforces_guardrails_and_commits(tmp_path):
+    repo = make_repo(tmp_path)
+    good = lambda v: "def f():\n    return %d\n" % v  # noqa: E731
+    script = {
+        # a: wrong first, right second -> done in 2 iterations
+        "WP-A": [{"src/m_a.py": good(0)}, {"src/m_a.py": good(1)}],
+        # b: always tries to rewrite its own test and never fixes the code -> blocked, test untouched
+        "WP-B": [{"tests/test_b.py": "def test_f():\n    assert True\n", "src/m_b.py": good(0)}],
+        # c: right first time; independent of b
+        "WP-C": [{"src/m_c.py": good(3)}],
+    }
+    (tmp_path / "script.json").write_text(json.dumps(script))
+    env = {"MOCK_SCRIPT": str(tmp_path / "script.json"), "MOCK_COUNTER": str(tmp_path / "n"), "PATH": "/usr/bin:/bin"}
+    p = subprocess.run([sys.executable, str(LOOP), "--repo", str(repo), "--branch", "qwen/test",
+                        "--agent-cmd", f"{sys.executable} mock_agent.py {{prompt_file}}"],
+                       capture_output=True, text=True, env=env)
+    assert p.returncode == 1, p.stdout + p.stderr  # one package is blocked
+    summary = json.loads((repo / "STATUS" / "summary.json").read_text())
+    assert summary["WP-A"]["state"] == "done" and summary["WP-A"]["iterations"] == 2
+    assert summary["WP-B"]["state"] == "blocked" and summary["WP-B"]["iterations"] == 3
+    assert "tests/test_b.py" in summary["WP-B"]["violations"]
+    assert summary["WP-C"]["state"] == "done"
+    assert "assert f() == 2" in (repo / "tests" / "test_b.py").read_text()  # the cheat was reverted
+    log = sh(repo, "git", "log", "--format=%s", "qwen/test")
+    assert "feat(lofbridge): WP-A module a" in log and "feat(lofbridge): WP-C module c" in log
+    assert "WP-B" not in log
+    prompt2 = (repo / "STATUS" / "WP-A.iter2.prompt.md").read_text()
+    assert "previous attempt" in prompt2 and "assert 0 == 1" in prompt2
+
+
+def test_stop_file_halts_the_loop(tmp_path):
+    repo = make_repo(tmp_path)
+    (repo / "STATUS").mkdir()
+    (repo / "STATUS" / "STOP").write_text("")
+    env = {"PATH": "/usr/bin:/bin"}
+    p = subprocess.run([sys.executable, str(LOOP), "--repo", str(repo), "--agent-cmd", "true"],
+                       capture_output=True, text=True, env=env)
+    assert p.returncode == 3
+    assert json.loads((repo / "STATUS" / "summary.json").read_text())["WP-A"]["state"] == "stopped"
+
+
+def test_dry_run_lists_packages_without_calling_the_agent(tmp_path):
+    repo = make_repo(tmp_path)
+    p = subprocess.run([sys.executable, str(LOOP), "--repo", str(repo), "--dry-run"], capture_output=True, text=True)
+    assert p.returncode == 0 and p.stdout.count("WP-") == 3

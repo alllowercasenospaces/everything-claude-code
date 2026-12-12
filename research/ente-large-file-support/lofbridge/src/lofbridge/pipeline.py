@@ -1,0 +1,363 @@
+"""The orchestrator: discover, fetch, plan, cut, upload, confirm, purge, release; resumable at every step.
+
+Peak scratch use is the source plus one clip, because each clip is cut, uploaded, confirmed and purged
+before the next is cut. Nothing is deleted from the user's library, and a clip file is deleted only
+after its upload is confirmed.
+"""
+from __future__ import annotations
+
+import contextlib
+import fcntl
+import json
+import logging
+import os
+import re
+import time
+from dataclasses import dataclass, field
+from hashlib import sha1
+from pathlib import Path
+
+from . import __version__
+from .adapters.base import AdapterError, AssetRef, ClipMeta, Fetched
+from .config import Config, ConfigError
+from .disk import NoRoom, ensure_room, scratch_need
+from .manifest import build_manifest, validate_manifest
+from .model import ClipResult, ClipSpec, Policy, SourceInfo, ToolInfo
+from .naming import clip_creation_time, clip_filename, clip_metadata
+from .plan import PlanError, passthrough_plan, plan_cuts, plan_from_dict
+from .probe import ProbeError, facts_summary
+from .split import SplitError, container_for, sha256_file
+from .state import AssetState as S
+from .state import ClipState as C
+from .state import IllegalTransition, StateStore
+
+log = logging.getLogger("lofbridge")
+
+
+class Quarantine(RuntimeError):
+    """The asset needs a human: unsupported file, impossible plan, or a clip that fails verification."""
+
+
+class ConfirmTimeout(RuntimeError):
+    """The sink did not prove the upload within confirm.timeout_s. The clip is re-uploaded on the next run."""
+
+
+class Locked(RuntimeError):
+    """Another run holds the lock."""
+
+
+@contextlib.contextmanager
+def run_lock(path: Path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    f = open(path, "a+")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        f.close()
+        raise Locked(f"another lofbridge run holds {path}") from None
+    try:
+        f.seek(0)
+        f.truncate()
+        f.write(str(os.getpid()))
+        f.flush()
+        yield
+    finally:
+        fcntl.flock(f, fcntl.LOCK_UN)
+        f.close()
+
+
+@dataclass
+class RunReport:
+    discovered: int = 0
+    processed: int = 0
+    released: int = 0
+    failed: int = 0
+    quarantined: int = 0
+    stopped: str = ""  # why the run ended early: "no room", "stop file", "limit"
+    notes: list[str] = field(default_factory=list)
+
+
+def _safe(s: str) -> str:
+    return re.sub(r"[^A-Za-z0-9._-]", "_", s)[:48] + "-" + sha1(s.encode()).hexdigest()[:8]
+
+
+class Pipeline:
+    def __init__(self, cfg: Config, store: StateStore, source, sink, engine, *, sleep=time.sleep, now=time.time) -> None:
+        if cfg.confirm.required and not getattr(sink, "can_confirm", False):
+            raise ConfigError("the sink cannot confirm uploads, so clips would never be released; "
+                              "configure a confirm command, or set confirm.required to false and accept the risk")
+        self.cfg, self.store, self.source, self.sink, self.engine = cfg, store, source, sink, engine
+        self.paths = cfg.paths.resolve()
+        self._sleep, self._now = sleep, now
+        self._probe_cache: dict[str, tuple] = {}
+
+    # ---- run ------------------------------------------------------------------------------------
+    def stop_requested(self) -> bool:
+        return self.paths["stop"].exists()
+
+    def run_once(self, *, dry_run: bool = False, limit: int | None = None) -> RunReport:
+        rep = RunReport()
+        self.source.prepare()
+        refs = list(self.source.discover())
+        rep.discovered = len(refs)
+        if dry_run:
+            rep.notes = [self._describe(r) for r in refs]
+            return rep
+        for r in refs:
+            if r.kind == "photo" and not self.cfg.pipeline.include_photos:
+                continue
+            self.store.upsert_asset(r.asset_id, r.filename, r.size_bytes, r.kind, r.created_at, dict(r.meta))
+        cap = self.cfg.pipeline.batch_size if limit is None else limit
+        for aid in self._queue():
+            if self.stop_requested():
+                rep.stopped = "stop file"
+                break
+            if cap and rep.processed >= cap:
+                rep.stopped = "limit"
+                break
+            try:
+                self.process_asset(aid)
+            except NoRoom as e:
+                rep.stopped = "no room"
+                rep.notes.append(str(e))
+                break
+            rep.processed += 1
+            state = self.store.get_asset(aid).state
+            rep.released += state == S.RELEASED
+            rep.failed += state == S.FAILED
+            rep.quarantined += state == S.QUARANTINED
+        return rep
+
+    def _queue(self) -> list[str]:
+        ids = [a.asset_id for st in (S.PROCESSING, S.PLANNED, S.CONFIRMED, S.FETCHED, S.DISCOVERED)
+               for a in self.store.assets_in_state(st)]
+        back = self.cfg.pipeline.retry_backoff_s or (0,)
+        for a in self.store.assets_in_state(S.FAILED):
+            wait = back[min(max(a.failures, 1) - 1, len(back) - 1)]
+            if a.failures < self.cfg.pipeline.max_failures and self._now() - a.updated >= wait:
+                self.store.retry(a.asset_id)
+                ids.append(a.asset_id)
+        return ids
+
+    def _describe(self, ref: AssetRef) -> str:
+        p = self.cfg.policy
+        if ref.kind != "video" or ref.size_bytes < p.passthrough_below_bytes:
+            plan = "upload as is"
+        elif ref.size_bytes <= p.halves_up_to_bytes:
+            plan = "cut in half"
+        else:
+            plan = f"cut into about {-(-ref.size_bytes // p.chunk_target_bytes)} clips"
+        return f"{ref.filename} ({ref.size_bytes} bytes): {plan}"
+
+    # ---- one asset --------------------------------------------------------------------------------
+    def process_asset(self, aid: str) -> None:
+        try:
+            row = self.store.get_asset(aid)
+            if row.state == S.DISCOVERED:
+                self._fetch(row)
+                row = self.store.get_asset(aid)
+            if row.state == S.FETCHED:
+                self._plan(row)
+                row = self.store.get_asset(aid)
+            if row.state == S.PLANNED:
+                self.store.set_asset_state(aid, S.PROCESSING)
+                row = self.store.get_asset(aid)
+            if row.state == S.PROCESSING:
+                self._clips(row)
+                row = self.store.get_asset(aid)
+            if row.state == S.CONFIRMED:
+                self._release(row)
+        except NoRoom:
+            raise
+        except Quarantine as e:
+            self._fail(aid, e, quarantine=True)
+        except (AdapterError, SplitError, ProbeError, ConfirmTimeout, OSError) as e:
+            self._fail(aid, e)
+        except Exception as e:  # a bug must not stop the batch; the event log keeps the traceback text
+            log.exception("unexpected error for %s", aid)
+            self._fail(aid, e)
+
+    def _fail(self, aid: str, err: Exception, quarantine: bool = False) -> None:
+        msg = f"{type(err).__name__}: {err}"
+        log.warning("asset %s: %s", aid, msg)
+        self._probe_cache.pop(aid, None)
+        if quarantine:
+            try:
+                self.store.set_asset_state(aid, S.QUARANTINED, error=msg)
+                return
+            except IllegalTransition:
+                pass
+        try:
+            self.store.set_asset_state(aid, S.FAILED, error=msg)
+        except IllegalTransition:
+            self.store.log(aid, "note", f"could not record failure: {msg}")
+
+    def _ref(self, row) -> AssetRef:
+        return AssetRef(row.asset_id, row.filename, row.size_bytes, row.kind, row.created_at, row.meta)
+
+    def _passthrough(self, row) -> bool:
+        return row.kind != "video" or row.size_bytes < self.cfg.policy.passthrough_below_bytes
+
+    # ---- stages -----------------------------------------------------------------------------------
+    def _fetch(self, row) -> None:
+        p, scratch = self.cfg.policy, self.paths["scratch"]
+        scratch.mkdir(parents=True, exist_ok=True)
+        passthrough = self._passthrough(row)
+        need = scratch_need(row.size_bytes, p.clip_max_bytes, 1, passthrough) if self.source.uses_scratch \
+            else (0 if passthrough else p.clip_max_bytes)
+        ensure_room(scratch, need, self.cfg.disk.reserve_bytes)
+        fetched = self.source.fetch(self._ref(row), scratch)
+        path = Path(fetched.path)
+        if not path.is_file():
+            raise AdapterError(f"fetch returned {path}, which is not a file")
+        actual = path.stat().st_size
+        if self.cfg.pipeline.require_size_match and row.size_bytes and actual != row.size_bytes:
+            raise AdapterError(f"fetched {actual} bytes but the source announced {row.size_bytes}")
+        digest = sha256_file(path)
+        self.store.update_meta(row.asset_id, local_path=str(path), local_owned=fetched.owned, sha256=digest,
+                               size_actual=actual)
+        self.store.set_asset_state(row.asset_id, S.FETCHED)
+
+    def _local(self, row) -> Path:
+        path = Path(row.meta.get("local_path", ""))
+        if not path.is_file():
+            raise AdapterError(f"the local original {path} is missing; the asset will be fetched again")
+        return path
+
+    def _probe(self, row):
+        hit = self._probe_cache.get(row.asset_id)
+        if hit is None:
+            hit = self._probe_cache[row.asset_id] = self.engine.probe(self._local(row))
+        return hit
+
+    def _plan(self, row) -> None:
+        aid, p = row.asset_id, self.cfg.policy
+        try:
+            self._local(row)
+        except AdapterError:
+            self.store.update_meta(aid, local_path="")
+            raise
+        if self._passthrough(row):
+            plan = passthrough_plan(row.size_bytes)
+        else:
+            try:
+                container_for(row.filename)
+                index, facts = self._probe(row)
+                plan = plan_cuts(index, row.size_bytes, p)
+            except (PlanError, ValueError, SplitError) as e:
+                raise Quarantine(str(e)) from e
+            self.store.update_meta(aid, tags=facts.get("tags", {}), creation_time=facts.get("creation_time"),
+                                   video=facts_summary(facts), duration=index.duration)
+        names = [clip_filename(row.filename, c.index, c.count) for c in plan.clips]
+        self.store.set_plan(aid, plan.to_dict(), names)
+
+    def _clips(self, row) -> None:
+        for crow in self.store.clips(row.asset_id):
+            while crow.state != C.PURGED:
+                if self.stop_requested():
+                    return
+                row = self.store.get_asset(row.asset_id)
+                if crow.state == C.PENDING:
+                    self._cut(row, crow)
+                elif crow.state == C.CUT:
+                    self._upload(row, crow)
+                elif crow.state == C.UPLOADED:
+                    self._confirm(row, crow)
+                elif crow.state == C.CONFIRMED:
+                    self._purge(row, crow)
+                crow = next(c for c in self.store.clips(row.asset_id) if c.index == crow.index)
+        if all(c.state == C.PURGED for c in self.store.clips(row.asset_id)):
+            self.store.set_asset_state(row.asset_id, S.CONFIRMED)
+
+    def _clip_meta(self, row, crow) -> ClipMeta:
+        extra = row.meta.get("clips", {}).get(str(crow.index), {})
+        return ClipMeta(asset_id=row.asset_id, original_filename=row.filename, filename=crow.filename, index=crow.index,
+                        count=crow.count, bytes=crow.bytes or 0, sha256=crow.sha256 or "",
+                        creation_time=extra.get("creation_time"),
+                        source_creation_time=row.meta.get("creation_time") or row.created_at)
+
+    def _cut(self, row, crow) -> None:
+        aid, local = row.asset_id, self._local(row)
+        if row.plan["policy"] == Policy.PASSTHROUGH.value:
+            self.store.set_clip_state(aid, crow.index, C.CUT, bytes=row.meta["size_actual"], sha256=row.meta["sha256"],
+                                      path=str(local))
+            return
+        spec = ClipSpec(**row.plan["clips"][crow.index - 1])
+        clip_dir = self.paths["scratch"] / "clips" / _safe(aid)
+        ensure_room(self.paths["scratch"], int(spec.est_bytes * 1.05), self.cfg.disk.reserve_bytes)
+        src_ct = row.meta.get("creation_time") or row.created_at
+        ct = clip_creation_time(src_ct, spec.start, spec.index) if src_ct else None
+        md = clip_metadata(row.meta.get("tags", {}), spec.start, spec.index) if self.cfg.split.set_clip_creation_time else {}
+        res = self.engine.cut(local, spec, clip_dir, crow.filename, metadata=md, creation_time=ct)
+        index, facts = self._probe(row)
+        problems = self.engine.check(index, facts, clip_dir / crow.filename, spec)
+        if problems:
+            (clip_dir / crow.filename).unlink(missing_ok=True)
+            raise Quarantine(f"clip {crow.index} of {crow.count} failed verification: " + "; ".join(problems))
+        clips = {**row.meta.get("clips", {}), str(spec.index): {"first_pts": res.first_pts, "creation_time": ct}}
+        self.store.update_meta(aid, clips=clips)
+        self.store.set_clip_state(aid, crow.index, C.CUT, bytes=res.bytes, sha256=res.sha256, path=str(clip_dir / crow.filename))
+
+    def _upload(self, row, crow) -> None:
+        path = Path(crow.path or "")
+        if not path.is_file() or path.stat().st_size != crow.bytes:
+            if row.plan["policy"] == Policy.PASSTHROUGH.value:
+                raise AdapterError(f"the original {path} changed or vanished before upload")
+            self.store.set_clip_state(row.asset_id, crow.index, C.PENDING)  # cut it again
+            return
+        ref = self.sink.upload(path, self._clip_meta(row, crow))
+        self.store.set_clip_state(row.asset_id, crow.index, C.UPLOADED, upload_ref=ref or "")
+
+    def _confirm(self, row, crow) -> None:
+        if not self.cfg.confirm.required:
+            self.store.log(row.asset_id, "note", f"clip {crow.index}: confirm.required is false, trusting the upload")
+            self.store.set_clip_state(row.asset_id, crow.index, C.CONFIRMED)
+            return
+        meta = self._clip_meta(row, crow)
+        deadline = self._now() + self.cfg.confirm.timeout_s
+        while True:
+            if self.sink.confirm(crow.upload_ref or "", meta):
+                self.store.set_clip_state(row.asset_id, crow.index, C.CONFIRMED)
+                return
+            if self._now() >= deadline or self.stop_requested():
+                self.store.set_clip_state(row.asset_id, crow.index, C.CUT)  # upload again on the next run
+                raise ConfirmTimeout(f"clip {crow.index} of {crow.count} was not confirmed in {self.cfg.confirm.timeout_s:.0f} s")
+            self._sleep(self.cfg.confirm.poll_s)
+
+    def _purge(self, row, crow) -> None:
+        path = Path(crow.path or "")
+        local = row.meta.get("local_path", "")
+        if crow.path and str(path) != local:  # a passthrough clip IS the source; release() decides its fate
+            path.unlink(missing_ok=True)
+            with contextlib.suppress(OSError):
+                path.parent.rmdir()
+        self.store.set_clip_state(row.asset_id, crow.index, C.PURGED)
+
+    def _release(self, row) -> None:
+        self._write_manifest(row)
+        self.source.release(self._ref(row), Fetched(row.meta.get("local_path", ""), bool(row.meta.get("local_owned"))))
+        self._probe_cache.pop(row.asset_id, None)
+        self.store.set_asset_state(row.asset_id, S.RELEASED)
+        log.info("released %s", row.asset_id)
+
+    def _write_manifest(self, row) -> None:
+        plan = plan_from_dict(row.plan)
+        extra = row.meta.get("clips", {})
+        results = []
+        for spec, crow in zip(plan.clips, self.store.clips(row.asset_id)):
+            e = extra.get(str(spec.index), {})
+            results.append(ClipResult(spec=spec, filename=crow.filename, bytes=crow.bytes or 0, sha256=crow.sha256 or "",
+                                      first_pts=e.get("first_pts"), creation_time=e.get("creation_time")))
+        src = SourceInfo(filename=row.filename, bytes=row.size_bytes, sha256=row.meta.get("sha256", ""),
+                         duration=plan.duration, creation_time=row.meta.get("creation_time") or row.created_at,
+                         asset_id=row.asset_id, video=row.meta.get("video", {}))
+        m = build_manifest(src, plan, results, ToolInfo(version=__version__, ffmpeg=self.engine.version()), self.cfg.policy)
+        problems = validate_manifest(m)
+        if problems:
+            m["warnings"] = problems
+            log.error("manifest for %s has problems: %s", row.asset_id, problems)
+        out = self.paths["manifests"]
+        out.mkdir(parents=True, exist_ok=True)
+        tmp = out / f".{_safe(row.asset_id)}.tmp"
+        tmp.write_text(json.dumps(m, indent=2, sort_keys=True))
+        os.replace(tmp, out / f"{_safe(row.asset_id)}.clipset.json")

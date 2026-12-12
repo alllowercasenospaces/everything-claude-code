@@ -1,0 +1,147 @@
+"""Folder adapters: the simplest source (a directory of originals) and sink (a drop folder)."""
+from __future__ import annotations
+
+import hashlib
+import os
+import shutil
+import time
+from pathlib import Path
+from typing import Iterable
+
+from .base import AdapterError, AssetRef, ClipMeta, Fetched, run_command
+
+VIDEO_EXTS = (".mov", ".mp4", ".m4v", ".mkv", ".avi", ".3gp", ".mts", ".m2ts", ".ts", ".webm")
+PHOTO_EXTS = (".heic", ".heif", ".jpg", ".jpeg", ".png", ".gif", ".tif", ".tiff", ".webp", ".avif",
+              ".dng", ".raw", ".arw", ".cr2", ".cr3", ".nef", ".orf", ".rw2")
+
+
+class FolderSource:
+    """Files already on disk. Originals are never deleted: release() leaves them or moves them to done_dir."""
+
+    def __init__(self, root: str, *, recursive: bool = True, extensions: list[str] | None = None,
+                 settle_seconds: float = 120, release: str = "leave", done_dir: str = "",
+                 copy_to_scratch: bool = False, prepare_cmd: list[str] | None = None,
+                 prepare_timeout_s: float = 6 * 3600, now=time.time) -> None:
+        if release not in ("leave", "move"):
+            raise AdapterError("release must be 'leave' or 'move'; originals are never deleted")
+        if release == "move" and not done_dir:
+            raise AdapterError("release 'move' needs done_dir")
+        self.root = Path(root).expanduser()
+        self.recursive, self.settle = recursive, settle_seconds
+        self.exts = tuple(e.lower() for e in (extensions or VIDEO_EXTS + PHOTO_EXTS))
+        self.mode, self.done = release, Path(done_dir).expanduser() if done_dir else None
+        self.uses_scratch = copy_to_scratch
+        self.prepare_cmd, self.prepare_timeout, self._now = prepare_cmd, prepare_timeout_s, now
+
+    def prepare(self) -> None:
+        if not self.prepare_cmd:
+            return
+        p = run_command(self.prepare_cmd, {"root": str(self.root)}, timeout=self.prepare_timeout)
+        if p.returncode != 0:
+            raise AdapterError(f"prepare command failed ({p.returncode}): {(p.stderr or '').strip()[-300:]}")
+
+    def discover(self) -> Iterable[AssetRef]:
+        if not self.root.is_dir():
+            raise AdapterError(f"source folder {self.root} does not exist")
+        walker = self.root.rglob("*") if self.recursive else self.root.glob("*")
+        found = []
+        for p in walker:
+            name = p.name
+            if not p.is_file() or name.startswith(".") or name.endswith((".partial", ".part", ".icloud", ".tmp")):
+                continue  # hidden files, in-flight downloads and iCloud placeholders are not originals yet
+            ext = p.suffix.lower()
+            if ext not in self.exts:
+                continue
+            st = p.stat()
+            if self._now() - st.st_mtime < self.settle:
+                continue  # still being written
+            found.append((st.st_mtime, str(p), p, st.st_size, ext))
+        for mtime, _s, p, size, ext in sorted(found):
+            rel = p.relative_to(self.root).as_posix()
+            yield AssetRef(asset_id=f"{rel}#{size}", filename=p.name, size_bytes=size,
+                           kind="video" if ext in VIDEO_EXTS else "photo",
+                           created_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(mtime)),
+                           meta={"relpath": rel})
+
+    def fetch(self, ref: AssetRef, scratch: Path) -> Fetched:
+        src = self.root / ref.meta["relpath"]
+        if not self.uses_scratch:
+            return Fetched(str(src), owned=False)
+        dest_dir = Path(scratch) / "source" / hashlib.sha1(ref.asset_id.encode()).hexdigest()[:12]
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        dest = dest_dir / ref.filename
+        shutil.copy2(src, dest)
+        return Fetched(str(dest), owned=True)
+
+    def release(self, ref: AssetRef, fetched: Fetched) -> None:
+        if fetched.owned:
+            Path(fetched.path).unlink(missing_ok=True)
+            try:
+                Path(fetched.path).parent.rmdir()
+            except OSError:
+                pass
+        if self.mode == "move":
+            src = self.root / ref.meta["relpath"]
+            if src.exists():
+                target = self.done / ref.meta["relpath"]
+                target.parent.mkdir(parents=True, exist_ok=True)
+                if target.exists():
+                    target = target.with_name(f"{target.stem}.{int(self._now())}{target.suffix}")
+                shutil.move(str(src), str(target))
+
+
+class FolderSink:
+    """Drops clips into a directory (for example one that the Ente desktop app watches).
+
+    The file appears under its final name only when complete, so a watcher never sees a partial clip.
+    confirm_cmd is how Ente is asked whether it holds the clip; without it the sink cannot confirm.
+    """
+
+    def __init__(self, dest: str, *, mode: str = "copy", confirm_cmd: list[str] | None = None,
+                 trust_handover: bool = False, confirm_timeout_s: float = 120, staging_dir: str = "") -> None:
+        if mode not in ("copy", "hardlink", "move"):
+            raise AdapterError("mode must be copy, hardlink or move")
+        self.dest = Path(dest).expanduser()
+        # Staged beside the watched folder, not inside it: a watcher never sees a half-written clip.
+        self.staging = Path(staging_dir).expanduser() if staging_dir else self.dest.with_name(self.dest.name + ".staging")
+        self.mode, self.confirm_cmd, self.trust, self.confirm_timeout = mode, confirm_cmd, trust_handover, confirm_timeout_s
+        self.can_confirm = bool(confirm_cmd) or trust_handover
+
+    def upload(self, path: Path, clip: ClipMeta) -> str:
+        self.dest.mkdir(parents=True, exist_ok=True)
+        self.staging.mkdir(parents=True, exist_ok=True)
+        final = self.dest / clip.filename
+        tmp = self.staging / f"{clip.filename}.lofbridge-tmp"
+        tmp.unlink(missing_ok=True)
+        if self.mode == "hardlink":
+            try:
+                os.link(path, tmp)
+            except OSError:
+                shutil.copyfile(path, tmp)
+        else:
+            shutil.copyfile(path, tmp)
+        try:
+            os.replace(tmp, final)  # atomic when staging and dest share a filesystem (the default layout)
+        except OSError:
+            shutil.copyfile(tmp, final.with_name(f".{final.name}.lofbridge-tmp"))
+            os.replace(final.with_name(f".{final.name}.lofbridge-tmp"), final)
+            tmp.unlink(missing_ok=True)
+        return str(final)
+
+    def confirm(self, ref: str, clip: ClipMeta) -> bool:
+        if self.confirm_cmd:
+            p = run_command(self.confirm_cmd, _clip_values(ref, clip), timeout=self.confirm_timeout)
+            if p.returncode == 0:
+                return True
+            if p.returncode == 1:
+                return False
+            raise AdapterError(f"confirm command failed ({p.returncode}): {(p.stderr or '').strip()[-300:]}")
+        if self.trust:  # UNSAFE: the file reached the drop folder, which proves nothing about Ente
+            return Path(ref).is_file() and Path(ref).stat().st_size == clip.bytes
+        return False
+
+
+def _clip_values(ref: str, c: ClipMeta) -> dict:
+    return {"ref": ref, "path": ref, "name": c.filename, "original_name": c.original_filename, "asset_id": c.asset_id,
+            "sha256": c.sha256, "bytes": str(c.bytes), "index": str(c.index), "count": str(c.count),
+            "creation_time": c.creation_time or "", "source_creation_time": c.source_creation_time or ""}
