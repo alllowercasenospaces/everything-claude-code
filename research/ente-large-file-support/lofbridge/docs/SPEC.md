@@ -199,6 +199,9 @@ error: the asset is QUARANTINED and the file stays as it is
 deletes `dest/<clip name>`, but only when that file still has the clip's size and is not a path the pipeline asked it
 to keep (the original, or lofbridge's own clip file); a file that is already gone is not an error. The desktop app
 then moves the stored file from its album to Uncategorized (F13), which is why the album listing must confirm first.
+`withdraw: false` keeps every confirmed copy in `dest` and so keeps the album placement; the drop folder then grows
+by the size of everything uploaded, and the disk guard stops the run with `no room` when its volume fills
+[`test_withdraw_false_keeps_every_confirmed_clip_in_the_drop_folder`].
 [`test_the_drop_folder_is_empty_again_after_release`, `test_a_drop_file_stays_while_its_clip_is_not_confirmed`,
 `test_folder_sink_withdraws_only_a_drop_file_that_still_has_the_clips_size`]
 
@@ -380,6 +383,7 @@ because a drop folder or scratch inside a scanned source would make every clip a
 | `confirm.timeout_s` | `3600.0` | How long one confirmation wait lasts before the asset fails and retries after its backoff. |
 | `confirm.poll_s` | `30.0` | Seconds between confirmation checks. |
 | `confirm.max_timeouts` | `24` | Confirmation waits that may time out before the asset waits for `lofbridge retry`. Not counted in `pipeline.max_failures`. |
+| `sink.withdraw` | `True` | Folder sink only. Delete the clip's copy in `dest` once Ente confirmed it by proof. `False` keeps the copies and their album placement; they need the disk space. (A command sink takes a `withdraw` command instead.) |
 | `macos.label` | `local.lofbridge` | LaunchAgent label. |
 | `macos.start_interval_s` | `900` | Seconds between LaunchAgent starts. |
 | `macos.keep_awake` | `True` | Wrap the run in `caffeinate`. |

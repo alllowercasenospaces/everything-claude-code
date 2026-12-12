@@ -327,6 +327,22 @@ def test_a_confirm_command_wins_over_trust_handover_so_the_proof_counts(tmp_path
     assert p.run_once().released == 1 and list(watch.iterdir()) == []
 
 
+def test_withdraw_false_keeps_every_confirmed_clip_in_the_drop_folder(tmp_path):
+    """The owner's choice (sink.withdraw: false): the copies stay, so Ente keeps them in their album."""
+    from lofbridge.adapters import build_sink
+    from lofbridge.adapters.base import AdapterError
+    watch = tmp_path / "watch"
+    sink = build_sink({"type": "folder", "dest": str(watch), "confirm_cmd": ["true"], "withdraw": False})
+    p, store, *_ = build(tmp_path, {"BIG.MOV": 250_000, "SMALL.MOV": 20_000}, sink=sink)
+    assert p.run_once().released == 2
+    clips = [c for a in store.assets_in_state(A.RELEASED) for c in store.clips(a.asset_id)]
+    assert sorted(x.name for x in watch.iterdir()) == sorted(c.filename for c in clips)
+    assert all((watch / c.filename).stat().st_size == c.bytes for c in clips)
+    assert scratch_files(p) == []  # lofbridge's own copies still go
+    with pytest.raises(AdapterError, match="true or false"):  # a quoted "false" would read as true
+        build_sink({"type": "folder", "dest": str(watch), "withdraw": "false"})
+
+
 class _WatchSink:
     """A folder sink whose confirmation answers from a list, like RecordingSink."""
 

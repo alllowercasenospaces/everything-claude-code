@@ -69,6 +69,8 @@ sink:                            # where clips go: folder or command.
   type: folder
   dest: ~/Ente-watch                    # a folder the Ente desktop app watches
   mode: copy
+  withdraw: true                        # true: delete the clip's copy here once Ente confirmed it (Ente then moves the
+                                        # file to Uncategorized). false: keep the copies and the album; they need the space
   # confirm_cmd is how Ente is asked whether it holds the clip; exit 0 yes, 1 not yet, 2 mismatch.
   confirm_cmd: [python3, -m, lofbridge.confirm_ente, --album, Videos, --name, '{name}', --hash, '{blake2b}', --size, '{stored_size}']
 

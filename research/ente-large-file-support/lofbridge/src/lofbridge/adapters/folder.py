@@ -123,9 +123,13 @@ class FolderSink:
     """
 
     def __init__(self, dest: str, *, mode: str = "copy", confirm_cmd: list[str] | None = None,
-                 trust_handover: bool = False, confirm_timeout_s: float = 120, staging_dir: str = "") -> None:
+                 trust_handover: bool = False, confirm_timeout_s: float = 120, staging_dir: str = "",
+                 withdraw: bool = True) -> None:
         if mode not in ("copy", "hardlink", "move"):
             raise AdapterError("mode must be copy, hardlink or move")
+        if not isinstance(withdraw, bool):
+            raise AdapterError("sink.withdraw must be true or false")
+        self.withdraws = withdraw  # False: confirmed clips stay in the drop folder (and in their Ente album)
         self.dest = Path(dest).expanduser()
         # Staged beside the watched folder, not inside it: a watcher never sees a half-written clip.
         self.staging = Path(staging_dir).expanduser() if staging_dir else self.dest.with_name(self.dest.name + ".staging")
@@ -163,6 +167,8 @@ class FolderSink:
     def withdraw(self, ref: str, clip: ClipMeta, *, keep: tuple[str, ...] = ()) -> None:
         """Remove the clip's copy from the drop folder once Ente confirmed it. Only a file that still has the clip's size
         is removed, and never a path in `keep`. A file that is already gone is fine (a resume after a crash)."""
+        if not self.withdraws:  # the owner keeps the drop copies (sink.withdraw: false)
+            return
         final = self.dest / clip.filename
         if any(final.resolve() == Path(k).resolve() for k in keep):
             logging.getLogger("lofbridge").warning("%s is the original itself; left in place", final)

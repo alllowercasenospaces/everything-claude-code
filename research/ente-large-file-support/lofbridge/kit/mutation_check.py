@@ -283,6 +283,8 @@ MUTANTS: tuple[Mutant, ...] = (
            "        return 0", (PIPE,)),
     Mutant("W7", "the drop copy is withdrawn although nothing proved that Ente holds the clip", "pipeline.py",
            "        if not self._proven():  # nothing proves", "        if False:  # nothing proves", (PIPE,)),
+    Mutant("W8", "sink.withdraw: false is ignored and the drop copies are deleted anyway", "adapters/folder.py",
+           "        if not self.withdraws:  # the owner keeps", "        if False:  # the owner keeps", (PIPE,)),
     Mutant("W6", "the scratch clip is purged but the drop copy is never withdrawn", "pipeline.py",
            "        if withdraw is not None:\n            withdraw(", "        if False:\n            withdraw(", (PIPE,)),
 )

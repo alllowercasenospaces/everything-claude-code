@@ -115,6 +115,10 @@ the watch folder, then its own scratch copy, before it cuts the next clip. It de
 still has the clip's size. The desktop app then moves the stored file out of its album into Uncategorized [V]; add
 the clips to an album by name if you want them grouped. A clip that is not confirmed stays in the watch folder.
 
+To keep the clips in their album, set `sink.withdraw: false`. lofbridge then leaves every confirmed copy in the watch
+folder, so that folder grows to the size of everything you upload: choose it only when the watch folder sits on a
+volume with that much room (a large disk or a NAS share), and delete the copies yourself when you no longer want them.
+
 ## 7. Run it unattended
 
 ```sh
