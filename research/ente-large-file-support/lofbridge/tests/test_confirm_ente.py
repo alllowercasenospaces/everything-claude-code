@@ -68,3 +68,17 @@ def test_command_sink_maps_exit_codes(tmp_path):
     with pytest.raises(Exception) as e:
         sink(5).confirm("r", clip)
     assert not isinstance(e.value, IntegrityError)
+
+
+def test_a_usage_error_or_a_broken_listing_is_exit_3_never_not_yet_or_mismatch(tmp_path, capsys):
+    """Exit 1 means 'not yet' and exit 2 quarantines the asset as a mismatch; an error must be neither."""
+    with pytest.raises(SystemExit) as e:  # argparse's own exit code for a bad option is 2
+        main(["--name", "A.MOV", "--album", "Videos", "--hash", H, "--size", "22", "--no-such-option"])
+    assert e.value.code == 3
+    with pytest.raises(SystemExit) as e:
+        main(["--name", "A.MOV", "--album", "Videos", "--hash", H, "--size", "twenty-two"])
+    assert e.value.code == 3
+    listing = tmp_path / "l.json"
+    listing.write_text(json.dumps([{"id": 1, "name": "A.MOV", "hash": H, "sizeBytes": "not a number"}]))
+    assert main(["--name", "A.MOV", "--album", "Videos", "--listing-json", str(listing), "--hash", H, "--size", "22"]) == 3
+    assert "could not judge" in capsys.readouterr().err

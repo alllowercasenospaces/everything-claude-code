@@ -61,8 +61,23 @@ def fetch_listing(cmd: list[str], album: str, timeout: float = 300) -> list[dict
     return listing_items(json.loads(p.stdout))
 
 
+class _Parser(argparse.ArgumentParser):
+    def error(self, message):  # argparse would exit 2, which the contract reserves for a mismatch
+        self.print_usage(sys.stderr)
+        self.exit(3, f"{self.prog}: error: {message}\n")
+
+
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="lofbridge-confirm-ente", description=__doc__.split("\n")[0])
+    """Never answers 0, 1 or 2 by accident: anything that is not a judgement on the listing is exit 3."""
+    try:
+        return _main(argv)
+    except Exception as e:  # for example a listing whose size field is not a number
+        print(f"could not judge the listing: {type(e).__name__}: {e}", file=sys.stderr)
+        return 3
+
+
+def _main(argv=None) -> int:
+    ap = _Parser(prog="lofbridge-confirm-ente", description=__doc__.split("\n")[0])
     ap.add_argument("--name", required=True, help="the clip's file name as Ente shows it")
     ap.add_argument("--hash", dest="hash_b64", help="expected base64 BLAKE2b-512 (or use --file)")
     ap.add_argument("--size", type=int, help="expected stored size in bytes (or use --file)")
