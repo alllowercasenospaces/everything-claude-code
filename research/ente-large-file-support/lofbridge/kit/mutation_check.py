@@ -209,6 +209,11 @@ MUTANTS: tuple[Mutant, ...] = (
            "    required: bool = True  #", "    required: bool = False  #", ("tests/test_config.py", PIPE)),
     Mutant("C2", "a fetched file of the wrong size is accepted by default", "config.py",
            "    require_size_match: bool = True", "    require_size_match: bool = False", ("tests/test_config.py", PIPE)),
+    Mutant("N2", "a clip name that another asset already uses is used again", "pipeline.py",
+           "        if not any(self.store.clip_name_taken(n, aid) for n in names):\n            return names",
+           "        if True:\n            return names", (PIPE,)),
+    Mutant("N3", "the taken-name check minds letter case, which the Mac's file system ignores", "state.py",
+           "WHERE lower(filename)=lower(?) AND", "WHERE filename=? AND", (PIPE,)),
     Mutant("W1", "the drop file is removed straight after the upload, before Ente confirmed the clip", "pipeline.py",
            '        self.store.set_clip_state(row.asset_id, crow.index, C.UPLOADED, upload_ref=ref or "")',
            '        self.sink.withdraw(ref or "", self._clip_meta(row, crow))\n'

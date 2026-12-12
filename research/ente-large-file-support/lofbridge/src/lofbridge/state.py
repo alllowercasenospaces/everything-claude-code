@@ -200,5 +200,10 @@ class StateStore:
         self.log(asset_id, "clip_state", f"{index}:{old.value}->{new_state.value}")
         return [c for c in self.clips(asset_id) if c.index == index][0]
 
+    def clip_name_taken(self, filename, asset_id):
+        """True when another asset already has a clip of this name. Case is ignored: the Mac's file system ignores it."""
+        return self.db.execute("SELECT 1 FROM clips WHERE lower(filename)=lower(?) AND asset_id!=? LIMIT 1",
+                               (filename, asset_id)).fetchone() is not None
+
     def summary(self):
         return {r["state"]: r["n"] for r in self.db.execute("SELECT state, COUNT(*) n FROM assets GROUP BY state")}

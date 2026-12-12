@@ -23,7 +23,7 @@ from .config import Config, ConfigError
 from .disk import NoRoom, ensure_room, scratch_need
 from .manifest import build_manifest, validate_manifest
 from .model import ClipResult, ClipSpec, Policy, SourceInfo, ToolInfo
-from .naming import clip_creation_time, clip_filename, clip_metadata
+from .naming import asset_tag, clip_creation_time, clip_filename, clip_metadata
 from .plan import PlanError, passthrough_plan, plan_cuts, plan_from_dict
 from .probe import ProbeError, facts_summary, stream_notes
 from .split import SplitError, container_for, hash_file
@@ -278,8 +278,19 @@ class Pipeline:
             self.store.update_meta(aid, tags=facts.get("tags", {}), creation_time=facts.get("creation_time"),
                                    video=facts_summary(facts), duration=index.duration)
             self._note(aid, stream_notes(facts, copies_data_tracks=self.cfg.split.data_tracks))
-        names = [clip_filename(row.filename, c.index, c.count) for c in plan.clips]
-        self.store.set_plan(aid, plan.to_dict(), names)
+        self.store.set_plan(aid, plan.to_dict(), self._clip_names(aid, row.filename, plan))
+
+    def _clip_names(self, aid: str, filename: str, plan) -> list[str]:
+        """Plain names, unless another asset already uses one of them (two years of IMG_0001.MOV): then every clip of
+        this asset carries the asset's tag. The names are stored with the clip rows, so a resume never renames."""
+        names = [clip_filename(filename, c.index, c.count) for c in plan.clips]
+        if not any(self.store.clip_name_taken(n, aid) for n in names):
+            return names
+        names = [clip_filename(filename, c.index, c.count, tag=asset_tag(aid)) for c in plan.clips]
+        if any(self.store.clip_name_taken(n, aid) for n in names):
+            raise Quarantine(f"the clip names of {filename} are taken even with the asset's tag; a human must look")
+        self._note(aid, [f"another asset already uses the name {filename}; its clips carry the tag {asset_tag(aid)}"])
+        return names
 
     def _clips(self, row) -> None:
         for crow in self.store.clips(row.asset_id):

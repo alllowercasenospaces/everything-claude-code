@@ -36,13 +36,14 @@ Every number above is a parameter in `parameters.yaml`.
 
 ## Known limits
 
-Read these before the first batch. `kit/OPUS_TODO.md` describes the work that removes the first one.
+Read these before the first batch.
 
 - **Confirmed clips leave the watched folder, and their album.** After confirmation lofbridge deletes the clip's
   copy in the folder that the Ente desktop app watches, and the app then moves the stored file to Uncategorized.
   The file stays in Ente. [V, `test_the_drop_folder_is_empty_again_after_release`]
-- **Two sources with the same file name collide.** Their clips get the same names. The second asset is quarantined
-  and nothing is overwritten. [V, `test_two_sources_with_the_same_file_name_both_reach_ente`]
+- **Same-named sources get tagged clip names.** When `IMG_0001.MOV` of another year already went through, the clips
+  of the next one are named like `IMG_0001-1a2b3c4d.part01of03.MOV` in Ente. The tag comes from the asset id.
+  [V, `test_two_sources_with_the_same_file_name_both_reach_ente`]
 - **The disk guard keeps 30 GB free** (`disk.reserve_bytes`) on top of the scratch need, so a 50 GB video wants
   90 GB free before its fetch.
 - **The `icloudpd` route needs work package WP-Q1**, which is not built, and its puller downloads a whole date

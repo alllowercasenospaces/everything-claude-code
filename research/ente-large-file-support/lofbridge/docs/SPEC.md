@@ -79,6 +79,16 @@ serialises to JSON.
 **Naming.** One clip keeps the source's name. Otherwise `<stem>.part<NN>of<MM><ext>` with width `max(2, digits of MM)`:
 `IMG_0042.part03of07.MOV`. [`test_part_names`, `test_part_names_sort_in_playback_order`]
 
+iPhone names repeat, so two sources can share a file name. At plan time lofbridge looks up every clip name of the
+asset in the state database, ignoring letter case as the Mac's file system does. If another asset already has a clip
+of one of those names, every clip of this asset carries the asset's tag, the first 8 hex digits of the SHA-256 of its
+asset id, after the stem: `IMG_0001-1a2b3c4d.part01of03.MOV`, or `IMG_0001-1a2b3c4d.MOV` for one clip. The first
+asset keeps the plain names; the tag is added only when a name is taken. If even the tagged names are taken, the asset
+is QUARANTINED. The names are stored with the clip rows and in the manifest, so a resume never renames a clip and
+`lofbridge join` reads them from the manifest. [`test_two_sources_with_the_same_file_name_both_reach_ente`,
+`test_clip_names_are_stored_once_and_a_tagged_asset_keeps_its_names_on_resume`,
+`test_a_tag_goes_after_the_stem_and_keeps_playback_order`, `test_join_rebuilds_from_a_manifest_with_tagged_clip_names`]
+
 **Capture time.** The clip's capture time is the source's capture time plus the clip's start, so the clips sort in
 order on Ente's timeline. Clip 1 keeps the source time. The Apple `com.apple.quicktime.creationdate` key keeps its UTC
 offset style (`+0100`). [`test_shift_timestamp_keeps_the_offset_style`, `test_apple_metadata_and_capture_times_follow_the_clips`]
@@ -375,7 +385,7 @@ Profiles (set these keys together):
 | F12 | desktop app runs out of memory on a large clip | the app crashes or stalls | confirm timeout | use the stock-desktop profile, or the `internalUser` flag |
 | F13 | deleting the watched copy | Ente moves the file out of its album | documented behaviour [V] | expected; add clips to an album by name |
 | F14 | the source changes while it is processed | wrong clips | size check at fetch and at upload [`test_a_cut_clip_that_changed_on_disk_is_cut_again_not_uploaded`] | FAILED; a changed clip is cut again |
-| F14b | two sources share a file name (`IMG_0001.MOV` of two years) | their clips share names in the drop folder and in the album | the folder sink refuses to replace the file | QUARANTINED; see RUNBOOK troubleshooting (item OT-3) |
+| F14b | two sources share a file name (`IMG_0001.MOV` of two years) | their clips would share names in the drop folder and in the album | the clip-name lookup at plan time | the later asset's clips carry its tag (section 4); a file of another size in the drop folder still quarantines |
 | F15 | a destructive flag reaches a library tool | data loss in the owner's library | `test_fetch_refuses_flags_outside_the_allow_list` and the WP-Q1 oracle | recipes build their argument lists from an allow-list |
 | F16 | Ente holds a different file under the clip's name | silent corruption | exit code 2 | quarantine; nothing purged |
 | F17 | one group of pictures plus the overlap exceeds the target | no valid plan | `PlanError` | quarantine; raise `chunk_target_bytes` or cut by hand |

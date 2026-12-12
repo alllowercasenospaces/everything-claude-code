@@ -417,10 +417,8 @@ def test_the_confirm_commands_last_answer_reaches_the_event_log_after_a_timeout(
     assert "No module named lofbridge" in row.last_error  # `lofbridge status` shows it too
 
 
-# ---- open holes: each test states the wanted behaviour and is expected to fail until its item in kit/OPUS_TODO.md
-# is done. strict=True turns an unexpected pass into a failure, so the marker cannot outlive the fix.
+# ---- OT-3: clips of same-named sources get distinct names
 
-@pytest.mark.xfail(strict=True, reason="OT-3: clips of two sources with the same file name collide in the drop folder")
 def test_two_sources_with_the_same_file_name_both_reach_ente(tmp_path):
     from lofbridge.adapters.folder import FolderSink
     sink = FolderSink(str(tmp_path / "watch"), trust_handover=True)
@@ -429,3 +427,20 @@ def test_two_sources_with_the_same_file_name_both_reach_ente(tmp_path):
     assert (rep.released, rep.quarantined) == (2, 0)
     names = [c.filename for a in _store.assets_in_state(A.RELEASED) for c in _store.clips(a.asset_id)]
     assert len(names) == len(set(names))  # distinct in the album too, not only one after the other in the drop folder
+    tagged = [n for n in names if "-" in n.split(".")[0]]
+    assert tagged and all(n.startswith("IMG_0001-") for n in tagged) and len(tagged) < len(names)
+
+
+def test_clip_names_are_stored_once_and_a_tagged_asset_keeps_its_names_on_resume(tmp_path):
+    sink = RecordingSink(confirms=(False,))
+    p, store, _src, _s, _e, _root, clock = build(tmp_path, {"2021/IMG_0001.MOV": 50_000, "2022/img_0001.mov": 60_000},
+                                                 sink=sink)
+    p.run_once()  # neither is confirmed: both FAILED with their clip rows in place
+    first = {a.asset_id: [c.filename for c in store.clips(a.asset_id)] for a in store.assets_in_state(A.FAILED)}
+    assert len(first) == 2 and len({n[0].lower() for n in first.values()}) == 2  # case is ignored, as on a Mac
+    sink.confirms, sink.confirm_calls = [True], 0
+    clock.t += 400
+    assert p.run_once().released == 2
+    assert {a.asset_id: [c.filename for c in store.clips(a.asset_id)] for a in store.assets_in_state(A.RELEASED)} == first
+    assert sorted(u[0] for u in sink.uploads) == sorted(n for names in first.values() for n in names for _ in (1, 2))
+

@@ -108,3 +108,18 @@ def test_join_never_overwrites_an_existing_file(tmp_path, capsys):
     manifest.write_text("{}")
     assert main(["join", str(manifest), "--out", str(original), "--compare", str(original)]) == 2
     assert "already exists" in capsys.readouterr().err and original.read_bytes() == b"the original"
+
+
+def test_join_rebuilds_from_a_manifest_with_tagged_clip_names(split_set, tmp_path, capsys):
+    """Same-named sources get tagged clip names (SPEC section 4); join reads the names from the manifest."""
+    from lofbridge.naming import asset_tag, clip_filename
+    src, out, manifest = split_set
+    work = tmp_path / "clips"
+    work.mkdir()
+    tagged = json.loads(json.dumps(manifest))
+    for c in tagged["clips"]:
+        c["filename"] = clip_filename("SRC.MOV", c["index"], c["count"], tag=asset_tag("2022/SRC.MOV#1"))
+        shutil.copy2(out / next(m["filename"] for m in manifest["clips"] if m["index"] == c["index"]), work / c["filename"])
+    (work / "SRC.MOV.clipset.json").write_text(json.dumps(tagged))
+    assert main(["join", str(work / "SRC.MOV.clipset.json"), "--out", str(tmp_path / "J.MOV"), "--compare", str(src)]) == 0
+    assert "every packet equals the source" in capsys.readouterr().out

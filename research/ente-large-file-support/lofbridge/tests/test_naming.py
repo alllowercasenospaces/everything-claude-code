@@ -76,3 +76,14 @@ def test_clip_metadata_carries_the_container_time_and_shifts_later_clips():
                                            "com.apple.quicktime.creationdate": "2026-12-01T10:00:09.800+0100"}
     assert clip_metadata({}, 9.8, 2) == {}
     assert clip_metadata({"creation_time": "garbage"}, 9.8, 2) == {}
+
+
+def test_a_tag_goes_after_the_stem_and_keeps_playback_order():
+    from lofbridge.naming import asset_tag
+    tag = asset_tag("2021/IMG_0001.MOV#250000")
+    assert tag == asset_tag("2021/IMG_0001.MOV#250000") != asset_tag("2022/IMG_0001.MOV#260000") and len(tag) == 8
+    names = [clip_filename("IMG_0001.MOV", i, 12, tag=tag) for i in range(1, 13)]
+    assert names[0] == f"IMG_0001-{tag}.part01of12.MOV" and names == sorted(names)
+    assert clip_filename("IMG_0001.HEIC", 1, 1, tag=tag) == f"IMG_0001-{tag}.HEIC"
+    with pytest.raises(ValueError):
+        clip_filename("IMG_0001.MOV", 1, 2, tag="../x")
