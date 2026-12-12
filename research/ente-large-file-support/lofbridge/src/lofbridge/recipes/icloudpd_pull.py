@@ -2,13 +2,16 @@
 tests/test_icloudpd_pull.py.
 
     python3 -m lofbridge.recipes.icloudpd_pull --directory DIR --cookie-dir DIR --state-file FILE [--start YYYY-MM-DD]
-        [--window-days 7] [--lag-days 2] [--username NAME] [--icloudpd PROGRAM] [--today YYYY-MM-DD]
+        [--window-days 7] [--lag-days 2] [--max-seconds 18000] [--username NAME] [--icloudpd PROGRAM]
+        [--today YYYY-MM-DD]
 
 One run pulls the window [next_start, next_start + window_days), never closer to today than lag_days, then moves
 next_start to the end of that window. The saved window moves only after icloudpd exits 0, so a failed pull is pulled
 again. The recipe never passes a password or a delete option: icloudpd uses the session that a sign-in from Terminal
 saved in the cookie folder. icloudpd runs without a terminal on its standard input, so an expired session ends the
-pull with an error instead of a password prompt that nobody answers.
+pull with an error instead of a password prompt that nobody answers. A pull that runs longer than --max-seconds is
+stopped here, by the process that started icloudpd: keep that limit below the source's prepare_timeout_s, because a
+caller that times out first can only stop this recipe and would leave icloudpd running.
 
 Built by hand and tested only against a stand-in icloudpd; it has not run against a real iCloud account. [U]
 
@@ -55,6 +58,8 @@ def _parser() -> argparse.ArgumentParser:
     ap.add_argument("--start", help="YYYY-MM-DD; only used while the state file does not exist")
     ap.add_argument("--window-days", type=int, default=7)
     ap.add_argument("--lag-days", type=int, default=2)
+    ap.add_argument("--max-seconds", type=float, default=18000.0,
+                    help="stop icloudpd after this long (default 5 hours; keep it below source.prepare_timeout_s)")
     ap.add_argument("--today", help="YYYY-MM-DD (default: today's local date)")
     ap.add_argument("--username", default=None, help="Apple ID (default: $ICLOUD_USERNAME)")
     return ap
@@ -77,6 +82,8 @@ def main(argv=None) -> int:
         return _usage("no Apple ID: pass --username or set ICLOUD_USERNAME")
     if a.window_days < 1 or a.lag_days < 0:
         return _usage("--window-days must be at least 1 and --lag-days at least 0")
+    if a.max_seconds <= 0:
+        return _usage("--max-seconds must be above 0")
     state = _home(a.state_file)
     try:
         today = date.fromisoformat(a.today) if a.today else date.today()
@@ -101,7 +108,11 @@ def main(argv=None) -> int:
         return _usage(str(e))
     print(f"icloudpd_pull: pulling {start} to {end} into {directory}", flush=True)
     try:
-        p = subprocess.run(cmd, stdin=subprocess.DEVNULL)
+        p = subprocess.run(cmd, stdin=subprocess.DEVNULL, timeout=a.max_seconds)  # a timeout kills icloudpd itself
+    except subprocess.TimeoutExpired:
+        print(f"icloudpd_pull: icloudpd was stopped after {a.max_seconds:.0f} s; the window {start} to {end} is pulled "
+              "again next time. Use a smaller --window-days if this repeats.", file=sys.stderr)
+        return EXIT_PULL_FAILED
     except OSError as e:
         print(f"icloudpd_pull: cannot start {a.icloudpd}: {e}", file=sys.stderr)
         return EXIT_PULL_FAILED

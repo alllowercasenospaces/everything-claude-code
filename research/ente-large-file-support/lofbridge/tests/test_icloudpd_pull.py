@@ -106,3 +106,26 @@ def test_a_tilde_in_a_path_means_the_home_folder(tmp_path, monkeypatch):
     assert argv[argv.index("--directory") + 1] == str(tmp_path / "home" / "in")
     assert argv[argv.index("--cookie-directory") + 1] == str(tmp_path / "home" / ".pyicloud")
     assert (tmp_path / "home" / ".lofbridge" / "w.json").is_file() and not (tmp_path / "~").exists()
+
+
+def test_a_pull_that_runs_too_long_is_stopped_with_icloudpd_itself_and_the_window_stays(tmp_path, monkeypatch, capsys):
+    """A caller's timeout can only kill the recipe; the recipe must stop icloudpd, or it would run on unseen."""
+    import os
+    import time
+    pidfile = tmp_path / "pid"
+    tool = tmp_path / "icloudpd"
+    tool.write_text("#!" + sys.executable + "\n" + textwrap.dedent(f"""
+        import os, time
+        open({str(pidfile)!r}, "w").write(str(os.getpid()))
+        time.sleep(60)
+    """))
+    tool.chmod(tool.stat().st_mode | stat.S_IEXEC)
+    started = time.monotonic()
+    assert run(tmp_path, str(tool), "--start", "2026-01-01", "--max-seconds", "1.5", monkeypatch=monkeypatch) == 5
+    assert time.monotonic() - started < 30
+    assert not (tmp_path / "state.json").exists()  # the same window is pulled again
+    assert "stopped after" in capsys.readouterr().err
+    pid = int(pidfile.read_text())
+    with pytest.raises(ProcessLookupError):  # icloudpd is gone, not orphaned
+        os.kill(pid, 0)
+    assert run(tmp_path, str(tool), "--start", "2026-01-01", "--max-seconds", "0", monkeypatch=monkeypatch) == 2

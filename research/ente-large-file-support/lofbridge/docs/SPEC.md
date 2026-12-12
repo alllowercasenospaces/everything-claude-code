@@ -224,8 +224,12 @@ and run only the `query` and `export` subcommands. [`test_discover_runs_only_the
 date window from iCloud.com with `icloudpd` and moves the window only after `icloudpd` exits 0. It builds the
 argument list from an allow-list, never passes a password or a delete option, refuses a value that starts with `-`,
 stays `--lag-days` behind today, and runs `icloudpd` with standard input on `/dev/null`, so an expired session ends
-in an error (exit 5) instead of a password prompt that nobody answers. [`tests/test_icloudpd_pull.py`,
-`test_icloudpd_runs_without_a_terminal_so_an_expired_session_cannot_wait_for_a_password`]
+in an error (exit 5) instead of a password prompt that nobody answers. The recipe itself stops an `icloudpd` that
+runs longer than `--max-seconds` (5 hours by default, exit 5, window unchanged); keep that below the source's
+`prepare_timeout_s`, because lofbridge's own timeout can stop only the recipe, not the `icloudpd` it started.
+[`tests/test_icloudpd_pull.py`,
+`test_icloudpd_runs_without_a_terminal_so_an_expired_session_cannot_wait_for_a_password`,
+`test_a_pull_that_runs_too_long_is_stopped_with_icloudpd_itself_and_the_window_stays`]
 
 ## 8. State machine
 

@@ -243,6 +243,9 @@ MUTANTS: tuple[Mutant, ...] = (
            '        if not value or value.startswith("-"):', "        if False:", (REC,)),
     Mutant("R5", "icloudpd may wait for a password on a terminal that nobody watches", "recipes/icloudpd_pull.py",
            "        p = subprocess.run(cmd, stdin=subprocess.DEVNULL)", "        p = subprocess.run(cmd)", (REC,)),
+    Mutant("R7", "icloudpd_pull lets icloudpd run without a time limit, so only its caller's timeout ends the pull "
+           "and icloudpd runs on as an orphan", "recipes/icloudpd_pull.py",
+           "stdin=subprocess.DEVNULL, timeout=a.max_seconds)", "stdin=subprocess.DEVNULL)", (WPQ1,)),
     Mutant("R6", "icloudpd_pull leaves ~ unexpanded", "recipes/icloudpd_pull.py",
            "    return Path(path).expanduser()", "    return Path(path)", (WPQ1,)),
     Mutant("D1", "doctor passes a confirm command whose Python cannot import lofbridge", "doctor.py",

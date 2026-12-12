@@ -11,7 +11,7 @@ source:
   release: discard                    # delete the downloaded copy once Ente confirmed every clip; iCloud keeps the original
   prepare_cmd: [python3, -m, lofbridge.recipes.icloudpd_pull, --directory, '{root}', --cookie-dir, ~/.pyicloud,
                 --state-file, ~/.lofbridge/icloudpd-window.json, --start, '2020-01-01', --window-days, '7']
-  prepare_timeout_s: 21600
+  prepare_timeout_s: 21600            # above the recipe's own --max-seconds (18000), which stops icloudpd itself
 sink:
   type: folder
   dest: ~/Ente-watch
