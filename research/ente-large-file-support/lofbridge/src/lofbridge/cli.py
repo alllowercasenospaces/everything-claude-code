@@ -224,8 +224,11 @@ def cmd_params(args) -> int:
 
 
 def cmd_launchd(args) -> int:
+    if not args.config:  # the job reads its configuration by path; a relative default would resolve nowhere
+        print("launchd needs --config FILE: the LaunchAgent must name the file it reads", file=sys.stderr)
+        return 2
     cfg = _cfg(args)
-    cfgpath = str(Path(args.config).expanduser().resolve()) if args.config else "parameters.yaml"
+    cfgpath = str(Path(args.config).expanduser().resolve())
     if args.script:
         print(install_script(cfg, f"~/Library/LaunchAgents/{cfg.macos.label}.plist"))
     else:

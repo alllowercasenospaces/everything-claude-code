@@ -95,3 +95,12 @@ def test_split_prints_and_records_what_the_cut_cannot_carry(tmp_path, capsys, mo
     assert main(["split", str(src), "--out", str(out), "--config", cfg]) == 0
     assert "note: Dolby Vision (profile 8): demo note" in capsys.readouterr().out
     assert json.loads((out / "CLIP.MOV.clipset.json").read_text())["notes"] == ["Dolby Vision (profile 8): demo note"]
+
+
+def test_launchd_needs_a_config_file_and_writes_its_absolute_path(tmp_path, capsys):
+    assert main(["launchd"]) == 2
+    out, err = capsys.readouterr()
+    assert out == "" and "--config" in err
+    cfg = write_cfg(tmp_path)
+    assert main(["launchd", "--config", cfg]) == 0
+    assert f"<string>{cfg}</string>" in capsys.readouterr().out
