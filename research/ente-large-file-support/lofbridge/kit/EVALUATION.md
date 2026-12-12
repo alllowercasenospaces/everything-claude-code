@@ -77,30 +77,30 @@ Python 3.11, the declared minimum, was not available here.
 
 First evaluation:
 
-- `6aab0c5` `lofbridge split FILE --out <the file's own folder>` replaced an original below the cut threshold with a
+- `24788ee` `lofbridge split FILE --out <the file's own folder>` replaced an original below the cut threshold with a
   stream-copied remux. A clip is no longer written over its source.
-- `e3c4541` The README quick start ran `join --out IMG_0001.MOV --compare IMG_0001.MOV`, which replaced the original
+- `d0d0f76` The README quick start ran `join --out IMG_0001.MOV --compare IMG_0001.MOV`, which replaced the original
   with the rebuilt file and then compared that file with itself. `join` never overwrites a file; the examples are
   corrected.
-- `6936c39` The folder sink replaced any file of another size under a clip's name, against rule S6. It now refuses
+- `bd59bc8` The folder sink replaced any file of another size under a clip's name, against rule S6. It now refuses
   and the asset is quarantined.
-- `8a53ffe` A discover line with an absolute or `../` file name, or a Photos id with `../` parts, could point the
+- `e0429a3` A discover line with an absolute or `../` file name, or a Photos id with `../` parts, could point the
   fetch, the later delete of the scratch copy, or an `rmtree` outside the scratch folder. Both are refused.
-- `c9e7b4e` Only a comparison of two path strings kept purge from deleting an in-place original. Purge now also
+- `4e9e60a` Only a comparison of two path strings kept purge from deleting an in-place original. Purge now also
   requires the file to lie inside the clip folder.
-- `688820f` `confirm_ente` exited 2 ("mismatch") on a usage error and 1 ("not yet") on an unexpected exception. Both
+- `993aeff` `confirm_ente` exited 2 ("mismatch") on a usage error and 1 ("not yet") on an unexpected exception. Both
   are exit 3 now.
-- `cbaf571` The build loop did not see an edit that the agent committed itself, so an agent that commits could
+- `1fac403` The build loop did not see an edit that the agent committed itself, so an agent that commits could
   change an oracle. The loop undoes such a commit. It also rolls back a blocked package, whose edits used to be
   reported as the next package's violations. `kit/README.md` states what the loop guarantees.
-- `00d411e` Fourteen new mutants. One survived (a clip that changed on disk after the cut was not covered by any
+- `d8c021f` Fourteen new mutants. One survived (a clip that changed on disk after the cut was not covered by any
   test); a test now kills it.
-- `2438acf` Four tests that state the wanted behaviour for OT-1 to OT-4, marked as strict expected failures.
-- `99053b2` Documents: the watch folder is not cleared; the disk guard wants 90 GB free for a 50 GB video, not 60;
+- `9d05bd2` Four tests that state the wanted behaviour for OT-1 to OT-4, marked as strict expected failures.
+- `7537320` Documents: the watch folder is not cleared; the disk guard wants 90 GB free for a 50 GB video, not 60;
   a terabyte at 100 Mbit/s takes about 30 hours by the page's own figures, not three days; the install step; the
   confirm timeout on a slow line; `~` in the `icloudpd` example.
-- `e2040b2` A `done_dir` inside the source folder made every moved original a new asset on each run. Refused.
-- `75b0c32` `lofbridge launchd` without `--config` wrote a plist that named a file which does not exist. It now
+- `bcfc5d9` A `done_dir` inside the source folder made every moved original a new asset on each run. Refused.
+- `754ebf3` `lofbridge launchd` without `--config` wrote a plist that named a file which does not exist. It now
   asks for `--config`.
 
 Final review (each is a commit titled as shown):
