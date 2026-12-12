@@ -1,6 +1,6 @@
-# Build kit: code the last two packages with a local model, then evaluate and merge
+# Build kit: code work packages with a local model, then evaluate and merge
 
-This kit finishes `lofbridge` on a machine with GPUs. A local coding model builds two small packages, one at a time,
+This kit finishes `lofbridge` on a machine with GPUs. A local coding model builds small packages, one at a time,
 inside guardrails. A second reviewer then evaluates the result, fixes small things, hands the hard ones to a deeper
 model, and edits the whole into its final form. Nothing here touches iCloud, the Photos library or Ente.
 
@@ -8,7 +8,7 @@ model, and edits the whole into its final form. Nothing here touches iCloud, the
 
 | File | Role |
 |------|------|
-| `workpackages.json` | The two packages (WP-Q1 icloudpd puller, WP-Q2 doctor): files each may edit, the oracle that judges it, and its task text. |
+| `workpackages.json` | The packages: files each may edit, the oracle that judges it, and its task text. WP-Q1 (icloudpd puller) and WP-Q2 (doctor) carry `"status": "built"`: the local-model run could not happen, so both were built by hand in the review stage. They are tested against fakes only, never against a real iCloud account or on a real Mac. The loop skips them and runs their oracles as regression checks. |
 | `BRIEF.md` | The standing brief that opens every attempt: rules, layout, definition of done. |
 | `qwen_loop.py` | The driver. One fresh agent attempt per iteration; reverts edits outside the allowed files; accepts a package only when its oracle and the whole default suite pass; commits each pass; stops on a `STOP` file or a time cap. |
 | `agent_openai_compat.py` | A small agent for the loop: one request to any chat server that speaks the OpenAI chat API, then it writes the files the model returns, allowed paths only. Use it, or any agent that edits files from a prompt file. |
@@ -35,7 +35,7 @@ model, and edits the whole into its final form. Nothing here touches iCloud, the
 
 ```bash
 cd <your checkout>/research/ente-large-file-support/lofbridge      # or the folder you copied
-python3 kit/qwen_loop.py --dry-run                                 # lists the two packages and their oracles
+python3 kit/qwen_loop.py --dry-run                                 # lists the packages, their oracles, and which are built
 python3 -m pytest -q                                               # the default suite must be green first
 
 export CUDA_VISIBLE_DEVICES="$(python3 kit/gpu_free.py)"           # only for starting your own model server
@@ -101,10 +101,19 @@ gh pr create --repo "$(gh api user -q .login)/ente" --draft --base main --head f
 Pass `--repo` with your own login as shown, so that the pull request opens in your fork and not upstream.
 `0002` turns crash reporting off by default; drop it if you do not want that change.
 
+### Add a package
+
+1. Write the oracle as `tests/wp/test_<name>.py` and a stub that raises `NotImplementedError` in `src/lofbridge/`.
+   The default suite skips `tests/wp/`, so it stays green while the package is open.
+2. Add an entry to `workpackages.json`: `id` (`WP-Q<n>`), `title`, `prompt`, `edit_globs` (the stub only, never a test,
+   a document or `parameters.yaml`), and `test_cmd` (`python3 -m pytest -q tests/wp/test_<name>.py && python3 -m
+   pytest -q`). Name the package in SPEC section 14.
+3. Once it passes, move the oracle into `tests/`, point `test_cmd` at the new path and set `"status": "built"`.
+
 ## What this kit cannot promise
 
 - It does not know your model. A weak model may block on a package; the loop reports that plainly.
-- The two packages are small, and their oracles are strict. Blocked work is cheaper to finish by hand than to retry
+- The packages are small, and their oracles are strict. Blocked work is cheaper to finish by hand than to retry
   for hours; set `--max-iters` and `--total-timeout` to the spend you accept.
 - Passing the oracles proves the contract, not the fit to your Mac. The first real run on your library is the test
   that matters (`docs/RUNBOOK.md`).

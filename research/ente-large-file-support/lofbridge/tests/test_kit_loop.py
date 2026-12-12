@@ -153,3 +153,25 @@ def test_a_commit_by_the_agent_is_undone_and_a_blocked_package_leaves_the_tree_c
     assert "NotImplementedError" in (repo / "src" / "m_a.py").read_text()  # the failed attempt was rolled back
     assert "return 0" in (repo / "STATUS" / "WP-A.blocked.diff").read_text()  # and kept for a reader
     assert [ln for ln in sh(repo, "git", "status", "--porcelain").splitlines() if "STATUS" not in ln and "__pycache__" not in ln] == []
+
+
+def test_a_package_marked_built_is_skipped_and_its_oracle_guards_the_next(tmp_path):
+    repo = make_repo(tmp_path)
+    wps = json.loads((repo / "kit" / "workpackages.json").read_text())
+    (repo / "src" / "m_a.py").write_text("def f():\n    return 1\n")
+    wps[0]["status"] = "built"
+    (repo / "kit" / "workpackages.json").write_text(json.dumps(wps))
+    sh(repo, "git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "a built by hand")
+    script = {"WP-B": [{"src/m_b.py": "def f():\n    return 2\n", "src/m_a.py": "def f():\n    return 9\n"},
+                       {"src/m_b.py": "def f():\n    return 2\n"}],
+              "WP-C": [{"src/m_c.py": "def f():\n    return 3\n"}]}
+    (tmp_path / "script.json").write_text(json.dumps(script))
+    env = {"MOCK_SCRIPT": str(tmp_path / "script.json"), "MOCK_COUNTER": str(tmp_path / "n"), "PATH": "/usr/bin:/bin"}
+    p = subprocess.run([sys.executable, str(LOOP), "--repo", str(repo),
+                        "--agent-cmd", f"{sys.executable} mock_agent.py {{prompt_file}}"],
+                       capture_output=True, text=True, env=env)
+    assert p.returncode == 0, p.stdout + p.stderr
+    summary = json.loads((repo / "STATUS" / "summary.json").read_text())
+    assert summary["WP-A"]["state"] == "built" and not (tmp_path / "n.WP-A").exists()  # the agent never saw it
+    assert summary["WP-B"]["state"] == "done" and summary["WP-C"]["state"] == "done"
+    assert (repo / "src" / "m_a.py").read_text() == "def f():\n    return 1\n"  # the built package was not touched

@@ -240,6 +240,13 @@ def cmd_launchd(args) -> int:
     return 0
 
 
+def cmd_doctor(args) -> int:
+    from .doctor import report, run_checks
+    text, code = report(run_checks(_cfg(args)))
+    print(text)
+    return code
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="lofbridge", description="Split very large videos under Ente's per-file cap, "
                                  "upload, confirm, free space.")
@@ -280,6 +287,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = add("stop", cmd_stop, "ask a running pipeline to stop after the current step (or resume)")
     p.add_argument("--resume", action="store_true")
     add("params", cmd_params, "print the effective configuration")
+    add("doctor", cmd_doctor, "check the machine before a run: ffmpeg, disk, folders, commands, power")
     p = add("launchd", cmd_launchd, "print the LaunchAgent plist (or install commands) for macOS")
     p.add_argument("--script", action="store_true")
     return ap

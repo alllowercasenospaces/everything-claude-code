@@ -221,7 +221,7 @@ and run only the `query` and `export` subcommands. [`test_discover_runs_only_the
 date window from iCloud.com with `icloudpd` and moves the window only after `icloudpd` exits 0. It builds the
 argument list from an allow-list, never passes a password or a delete option, refuses a value that starts with `-`,
 stays `--lag-days` behind today, and runs `icloudpd` with standard input on `/dev/null`, so an expired session ends
-in an error (exit 5) instead of a password prompt that nobody answers. [`tests/wp/test_icloudpd_pull.py`,
+in an error (exit 5) instead of a password prompt that nobody answers. [`tests/test_icloudpd_pull.py`,
 `test_icloudpd_runs_without_a_terminal_so_an_expired_session_cannot_wait_for_a_password`]
 
 ## 8. State machine
@@ -415,21 +415,29 @@ Profiles (set these keys together):
 | F22 | ffmpeg older than 7.0 drops the ambient viewing box (`amve`) [V] | Apple devices may show the clip too bright | C9 note | use ffmpeg 7 or newer (Homebrew installs a current one) |
 | F23 | open-GOP video: a clip starts at a keyframe whose leading pictures need the previous GOP | a player skips a few frames at the very start of a clip | none needed; the overlap keeps them decodable in the earlier clip | expected; the joined file has every packet |
 
-## 14. Work packages still to build
+## 14. Work packages
 
-Two packages have an oracle in `tests/wp/` and a stub in `src/lofbridge/`; the third is a script that a person or a
-session runs. The default `pytest` run skips `tests/wp/`; run one with `pytest tests/wp/test_<name>.py`. A package is
-done when its oracle passes, the rest of the suite still passes, and no unused import or bare `except` remains.
-`kit/workpackages.json` lists the same packages for the build loop in `kit/qwen_loop.py`.
+A work package is a deliverable with an oracle: a test file that states its contract. While a package is open, its
+oracle lives in `tests/wp/` next to a stub in `src/lofbridge/`, and the default `pytest` run skips that folder; run one
+with `pytest tests/wp/test_<name>.py`. A package is done when its oracle passes, the rest of the suite still passes,
+and no unused import or bare `except` remains. Its oracle then moves into `tests/` and runs by default.
+`kit/workpackages.json` lists the packages for the build loop in `kit/qwen_loop.py`; a package marked
+`"status": "built"` is skipped by the loop and its oracle guards later packages.
 
-| WP | Deliverable | Acceptance |
-|----|-------------|-----------|
-| WP-Q1 | `recipes/icloudpd_pull.py`: pull the next date window with icloudpd, advance the window only after a good pull, never pass a delete option or a password | oracle `tests/wp/test_icloudpd_pull.py` |
-| WP-Q2 | `doctor.py` and `lofbridge doctor`: check the machine before a run (ffmpeg, disk, folders, adapter programs, power) | oracle `tests/wp/test_doctor.py` |
-| WP-Q3 | Fork Ente into the owner's account, apply `patches/0001` and `0002`, run the server tests, open a pull request inside the fork | `kit/check_fork_patches.sh` passes on the fork checkout |
+| WP | Deliverable | Acceptance | State |
+|----|-------------|-----------|-------|
+| WP-Q1 | `recipes/icloudpd_pull.py`: pull the next date window with icloudpd, advance the window only after a good pull, never pass a delete option or a password | oracle `tests/test_icloudpd_pull.py` | Built by hand in the review, not by the build loop. Tested against a stand-in `icloudpd` only; never run against a real iCloud account. [U] |
+| WP-Q2 | `doctor.py` and `lofbridge doctor`: check the machine before a run (ffmpeg, disk, folders, adapter programs, power) | oracle `tests/test_doctor.py` | Built by hand in the review, not by the build loop. Tested on Linux with fakes and a real ffmpeg; never run on a Mac. [U] |
+| WP-Q3 | Fork Ente into the owner's account, apply `patches/0001` and `0002`, run the server tests, open a pull request inside the fork | `kit/check_fork_patches.sh` passes on the fork checkout | Open: needs the owner's GitHub account |
 
-Already built and tested in the default run: the planner, naming, manifest, state machine, disk guard, probe, split,
-verify, join, pipeline, adapters, Ente confirmation helper, launchd renderer, CLI, and the two `osxphotos` recipes.
+Beyond their oracles, the two built packages check what the contracts left open: the puller expands `~`, refuses a
+value that starts with `-` and runs `icloudpd` without a terminal (`tests/test_recipes.py`); `doctor` fails a confirm
+command whose Python cannot import lofbridge and passes a source folder that its puller has yet to create
+(`tests/test_doctor_more.py`).
+
+Built and tested in the default run: the planner, naming, manifest, state machine, disk guard, probe, split, verify,
+join, pipeline, adapters, Ente confirmation helper, launchd renderer, CLI, the two `osxphotos` recipes, the `icloudpd`
+puller and `doctor`.
 
 ## 15. Acceptance
 

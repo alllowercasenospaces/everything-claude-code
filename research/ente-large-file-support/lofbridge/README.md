@@ -75,6 +75,8 @@ and parameter.
 | `src/lofbridge/pipeline.py`, `state.py` | the resumable fetch, cut, upload, confirm, purge, release loop |
 | `src/lofbridge/adapters/` | folder and command adapters for sources and sinks |
 | `src/lofbridge/confirm_ente.py` | ask the Ente CLI whether a clip is stored |
+| `src/lofbridge/recipes/` | pullers for the source: `osxphotos` (Photos library) and `icloudpd` (iCloud.com date windows) |
+| `src/lofbridge/doctor.py` | `lofbridge doctor`: check ffmpeg, disk, folders, commands and power before a run |
 | `src/lofbridge/launchd.py`, `cli.py` | macOS LaunchAgent text and the command line |
-| `kit/` | the loop and briefs that drive a local coding model through the remaining work packages |
+| `kit/` | the loop and briefs that drive a local coding model through work packages, and the mutation check |
 | `tests/` | the executable specification |

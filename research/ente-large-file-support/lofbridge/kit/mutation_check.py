@@ -27,7 +27,8 @@ PIPE = "tests/test_pipeline.py"
 FF = "tests/test_ffmpeg_integration.py"
 VER = "tests/test_verify.py"
 REC = "tests/test_recipes.py"
-WPQ1 = "tests/wp/test_icloudpd_pull.py"
+WPQ1 = "tests/test_icloudpd_pull.py"
+DOC = ("tests/test_doctor.py", "tests/test_doctor_more.py")
 
 
 @dataclass(frozen=True)
@@ -244,6 +245,14 @@ MUTANTS: tuple[Mutant, ...] = (
            "        p = subprocess.run(cmd, stdin=subprocess.DEVNULL)", "        p = subprocess.run(cmd)", (REC,)),
     Mutant("R6", "icloudpd_pull leaves ~ unexpanded", "recipes/icloudpd_pull.py",
            "    return Path(path).expanduser()", "    return Path(path)", (WPQ1,)),
+    Mutant("D1", "doctor passes a confirm command whose Python cannot import lofbridge", "doctor.py",
+           "        if p.returncode != 0:\n", "        if False:\n", DOC),
+    Mutant("D2", "doctor passes an ffmpeg whose stream copy drops Apple's capture time", "doctor.py",
+           "    if APPLE_KEY in {k.lower() for k in tags}:", "    if True:", DOC),
+    Mutant("D3", "doctor passes a disk below the reserve", "doctor.py",
+           "    if free < reserve:", "    if False:", DOC),
+    Mutant("D4", "doctor passes a configuration that can never confirm", "doctor.py",
+           "    if not cmd:\n", "    if False:\n", DOC),
     Mutant("W1", "the drop file is removed straight after the upload, before Ente confirmed the clip", "pipeline.py",
            '        self.store.set_clip_state(row.asset_id, crow.index, C.UPLOADED, upload_ref=ref or "")',
            '        self.sink.withdraw(ref or "", self._clip_meta(row, crow))\n'

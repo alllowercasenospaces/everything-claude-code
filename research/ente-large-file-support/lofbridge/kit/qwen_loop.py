@@ -128,7 +128,7 @@ def main(argv: list[str] | None = None) -> int:
     summary: dict = json.loads(summary_path.read_text()) if summary_path.exists() else {}
     if a.dry_run:
         for wp in wps:
-            print(wp["id"], wp["title"], "->", wp["test_cmd"])
+            print(wp["id"], wp["title"], "->", wp["test_cmd"], "(built; skipped)" if wp.get("status") == "built" else "")
         return 0
     status_dir.mkdir(exist_ok=True)
     if not a.agent_cmd:
@@ -146,7 +146,9 @@ def main(argv: list[str] | None = None) -> int:
             git(repo, "checkout", "-b", a.branch)
 
     t0 = time.time()
-    done: list[dict] = [wp for wp in wps if summary.get(wp["id"], {}).get("state") == "done"]
+    # A package marked "status": "built" was finished outside the loop: it is skipped, and its oracle guards later ones.
+    done: list[dict] = [wp for wp in wps if wp.get("status") == "built"
+                        or summary.get(wp["id"], {}).get("state") == "done"]
 
     def save() -> None:
         summary_path.write_text(json.dumps(summary, indent=2, sort_keys=True))
@@ -155,9 +157,12 @@ def main(argv: list[str] | None = None) -> int:
         wid = wp["id"]
         if only and wid not in only:
             continue
+        if wp.get("status") == "built":
+            summary[wid] = {"state": "built", "reason": "built outside the loop; its oracle runs as a regression check"}
+            continue
         if summary.get(wid, {}).get("state") == "done":
             continue
-        unmet = [d for d in wp.get("depends_on", []) if summary.get(d, {}).get("state") != "done"]
+        unmet = [d for d in wp.get("depends_on", []) if summary.get(d, {}).get("state") not in ("done", "built")]
         if unmet:
             summary[wid] = {"state": "skipped", "reason": f"unmet dependencies: {unmet}"}
             save()
@@ -216,7 +221,7 @@ def main(argv: list[str] | None = None) -> int:
     save()
     states = {k: v.get("state") for k, v in summary.items()}
     print(json.dumps(states, indent=2))
-    return 0 if all(s == "done" for s in states.values()) else 1
+    return 0 if all(s in ("done", "built") for s in states.values()) else 1
 
 
 if __name__ == "__main__":

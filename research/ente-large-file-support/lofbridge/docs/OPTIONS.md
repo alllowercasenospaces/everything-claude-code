@@ -67,15 +67,15 @@ Owner-hours are your hands-on time. Each cell is *optimistic / likely / pessimis
 | **A1.** Core: plan, cut, verify, join, state machine, pipeline, folder and command adapters, CLI, launchd | done | 0 | Built and tested here |
 | **A2.** Real-file calibration: cut one iPhone HDR original, check HLG and Dolby Vision signalling, import a clip in Ente, compare the hash | 0.5 / 1 / 4 | 1 / 2 / 5 | Needs your Mac |
 | **A3.** Photos source recipes (osxphotos size filter plus PhotoKit fetch) | done | 0.5 / 1 / 3 | Built and tested against a stand-in tool; needs your library |
-| **A3b.** iCloud-window fallback (icloudpd) | 1 / 2 / 5 | 0.5 / 1 / 2 | Specified (WP-Q1) |
-| **A4.** `doctor` command, plus pull-request packaging in your fork | 1 / 3 / 6 | 0 | Specified (WP-Q2, WP-Q3) |
+| **A3b.** iCloud-window fallback (icloudpd) | 0 / 0.5 / 2 | 0.5 / 1 / 2 | Built by hand (WP-Q1) and tested against a stand-in `icloudpd` only; the agent hours are fixes after the first pull from your real iCloud account |
+| **A4.** `doctor` command, plus pull-request packaging in your fork | 0.5 / 1 / 2 | 0.25 / 0.5 / 1 | `doctor` built by hand (WP-Q2), tested on Linux, never on a Mac; the fork and pull request (WP-Q3) need your GitHub account |
 | **A5.** First unattended run: install, LaunchAgent, power settings, one overnight batch | 0.5 / 1 / 3 | 1.5 / 3 / 8 | Needs your Mac |
 | **B.** Patch server, web, desktop, Android and iOS builds | 4 / 8 / 20 | 6 / 16 / 40 | Patch exists; iOS needs Xcode and an Apple developer account |
 | **C.** Custom uploader with crypto tests against a local museum | 16 / 32 / 80 | 2 / 4 / 10 | Not started |
 
 **Best leading solution = 0 plus A.** Owner total for the first working overnight run: about 4 / 8 / 21 hours across
-two or three evenings (rows 0, A2, A3, A3b and A5). Agent total for what remains: about 3 / 7 / 18 hours (rows A2, A3b,
-A4 and A5), mostly parallel and mostly on local GPUs.
+two or three evenings (rows 0, A2, A3, A3b and A5). Agent total for what remains: about 1.5 / 3.5 / 11 hours (rows A2,
+A3b, A4 and A5), mostly fixes after your first runs on real hardware.
 
 ## How long a run takes
 

@@ -60,7 +60,10 @@ Copy `parameters.yaml` to `~/.lofbridge/config.yaml` and change only what differ
 - `policy`: the stock desktop path reads a whole upload into memory, so choose the 3.5 GB profile from the comments
   unless step 3 worked.
 
-**Check.** `lofbridge params --config ~/.lofbridge/config.yaml` prints your values with no error.
+**Check.** `lofbridge params --config ~/.lofbridge/config.yaml` prints your values with no error, and
+`lofbridge doctor --config ~/.lofbridge/config.yaml` prints no `FAIL` line. `doctor` checks ffmpeg (including a
+one-second test cut that must keep Apple's capture time), the folders, free space, the commands, whether the confirm
+command's Python can import lofbridge, and the power source. It was built by hand and has not run on a Mac yet. [U]
 
 ### Variant: pull originals straight from iCloud with icloudpd
 

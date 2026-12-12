@@ -1,4 +1,5 @@
-"""WP-Q1: pull the next date window of iCloud Photos with icloudpd. See docs/SPEC.md section 14 and tests/wp/test_icloudpd_pull.py.
+"""WP-Q1: pull the next date window of iCloud Photos with icloudpd. See docs/SPEC.md section 14 and its oracle
+tests/test_icloudpd_pull.py.
 
     python3 -m lofbridge.recipes.icloudpd_pull --directory DIR --cookie-dir DIR --state-file FILE [--start YYYY-MM-DD]
         [--window-days 7] [--lag-days 2] [--username NAME] [--icloudpd PROGRAM] [--today YYYY-MM-DD]
