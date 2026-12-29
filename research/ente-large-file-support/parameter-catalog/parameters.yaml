@@ -1,0 +1,4191 @@
+# Parameter catalog. Imported from a generated file and now edited directly in this repository.
+# IDs are assigned in order and never reused: append only. CORRECTIONS.md logs changes since the import.
+- id: P-001
+  name: file_size_plain
+  domain: size
+  description: Original (plaintext) file size that the user selects for upload.
+  unit: bytes
+  type: integer
+  levels:
+  - value: 0
+    role: low-edge
+  - value: 1
+    role: low-edge
+  - value: 2147483647
+    role: boundary
+  - value: 2147483648
+    role: boundary
+  - value: 4294967295
+    role: boundary
+  - value: 4294967296
+    role: boundary
+  - value: 10737418239
+    role: boundary
+  - value: 10737418240
+    role: boundary
+  - value: 10737418241
+    role: boundary
+  - value: 21474836479
+    role: boundary
+  - value: 21474836480
+    role: boundary
+  - value: 50000000000
+    role: nominal
+  - value: 53687091200
+    role: nominal
+  - value: 107374182400
+    role: nominal
+  - value: 208305913855
+    role: high-edge
+  - value: 208305913856
+    role: high-edge
+  - value: 208305913857
+    role: forbidden
+  - value: 209715200000
+    role: forbidden
+  - value: 214748364800
+    role: forbidden
+  default: 50000000000
+  where_set: input variable; no code constant
+  size_sensitive: true
+  size_formula: enc = floor(n/4MiB)*(4MiB+17) + (n mod 4MiB + 17 if remainder)
+  failure_signature: client or server reports tooLarge, 400 'contentLength exceeds max file size'
+  observability: museum log 'contentLength exceeds max file size'; client log 'encrypted file size above'
+  tests:
+  - T-001
+  - T-004
+  - T-100
+  - T-102
+  requirements:
+  - R10
+  - R11
+  failure_modes:
+  - FM-001
+  - FM-002
+  - FM-003
+  evidence: V
+  owner: unassigned
+  notes: Ladder values from SPEC.md section 2 step 3. 194 GiB plaintext exceeds the 194 GiB encrypted
+    cap by 844,288 B.
+- id: P-002
+  name: server_max_file_size
+  domain: size
+  description: Largest encrypted object museum accepts for Photos.
+  unit: bytes
+  type: integer
+  levels:
+  - value: 10737418240
+    role: nominal
+  - value: 208305913856
+    role: alt
+  - value: 21474836480
+    role: alt
+  default: 10737418240
+  where_set: server/pkg/controller/file.go:76
+  size_sensitive: true
+  size_formula: accept iff encrypted_bytes <= MaxFileSize (file.go:88)
+  failure_signature: HTTP 400 bad request at file create, update and both upload-URL endpoints (file.go:206,320,422,1191)
+  observability: museum log 'contentLength exceeds max file size 10737418240'
+  tests:
+  - T-001
+  - T-002
+  requirements:
+  - R10
+  failure_modes:
+  - FM-001
+  evidence: V
+  owner: unassigned
+  notes: Patch 0001 sets 194 GiB. Hard ceiling is 10,000 x 20 MiB = 195.3125 GiB.
+- id: P-003
+  name: server_internal_user_max_file_size
+  domain: size
+  description: Larger limit granted when the account flag internalUser equals true.
+  unit: bytes
+  type: integer
+  levels:
+  - value: 21474836480
+    role: nominal
+  - value: 208305913856
+    role: alt
+  default: 21474836480
+  where_set: server/pkg/controller/file.go:78
+  size_sensitive: true
+  size_formula: files above MaxFileSize and up to this value consult RemoteStoreRepo (file.go:91-100)
+  failure_signature: 403-like rejection for non-flagged accounts above 10 GiB
+  observability: museum log on flag lookup
+  tests:
+  - T-001
+  - T-040
+  requirements:
+  - R10
+  failure_modes:
+  - FM-001
+  - FM-045
+  evidence: V
+  owner: unassigned
+  notes: Stopgap path in EVIDENCE.md section 5. The flag also enables other internal features [V remotestore.go:71,116].
+- id: P-004
+  name: server_size_gate_operator
+  domain: size
+  description: Comparison operator of the server size gate.
+  unit: none
+  type: enum
+  levels:
+  - value: <=
+    role: nominal
+  - value: <
+    role: forbidden
+  default: <=
+  where_set: server/pkg/controller/file.go:88
+  size_sensitive: true
+  size_formula: fileSize <= MaxFileSize passes
+  failure_signature: off-by-one at exactly MaxFileSize
+  observability: unit test T-001 boundary rows
+  tests:
+  - T-001
+  requirements:
+  - R10
+  failure_modes:
+  - FM-002
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-005
+  name: mobile_max_file_size
+  domain: size
+  description: Mobile client ceiling applied to the estimated encrypted size.
+  unit: bytes
+  type: integer
+  levels:
+  - value: 10737418240
+    role: nominal
+  - value: 21474836480
+    role: alt
+  - value: 208305913856
+    role: alt
+  default: 10737418240
+  where_set: mobile/apps/photos/lib/module/upload/service/file_uploader.dart:55-56,955-959
+  size_sensitive: true
+  size_formula: reject iff estimateEncryptedSize(n) > max
+  failure_signature: InvalidFileError tooLargeFile
+  observability: client log 'Encrypted file size exceeds'
+  tests:
+  - T-004
+  - T-040
+  requirements:
+  - R10
+  - R18
+  failure_modes:
+  - FM-002
+  evidence: V
+  owner: unassigned
+  notes: Maximum accepted plaintext at 194 GiB is 208,305,069,568 B (193.9992 GiB).
+- id: P-006
+  name: web_max_file_size
+  domain: size
+  description: Web and desktop-renderer ceiling applied to the plaintext size.
+  unit: bytes
+  type: integer
+  levels:
+  - value: 10737418240
+    role: nominal
+  - value: 21474836480
+    role: alt
+  - value: 208305913856
+    role: alt
+  default: 10737418240
+  where_set: web/packages/gallery/services/upload/upload-service.ts:527-529
+  size_sensitive: true
+  size_formula: reject iff plaintext >= max (note >=)
+  failure_signature: UI shows 'file too large'; exactly 10 GiB rejected
+  observability: upload progress reason upload_reason_file_too_large
+  tests:
+  - T-004
+  - T-053
+  requirements:
+  - R10
+  - R20
+  failure_modes:
+  - FM-002
+  evidence: V
+  owner: unassigned
+  notes: Three gates disagree on operator and byte basis (DL-05 in 01-system-model.md).
+- id: P-007
+  name: locker_max_file_size
+  domain: size
+  description: Locker app per-file ceiling; outside this effort.
+  unit: bytes
+  type: integer
+  levels:
+  - value: 10737418240
+    role: nominal
+  default: 10737418240
+  where_set: EVIDENCE.md section 1 (Locker constant) [V]; not re-read
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: n/a
+  observability: n/a
+  tests: []
+  requirements: []
+  failure_modes: []
+  evidence: A
+  owner: unassigned
+  notes: Listed for completeness; recorded in the negative-space register.
+- id: P-008
+  name: encryption_chunk_size
+  domain: size
+  description: Plaintext chunk size of the secretstream framing.
+  unit: MiB
+  type: integer
+  levels:
+  - value: 4
+    role: nominal
+  default: 4
+  where_set: mobile/apps/photos/plugins/ente_crypto/lib/src/crypto.dart:15
+  size_sensitive: true
+  size_formula: chunks = ceil(n / 4 MiB); 49,664 at 194 GiB
+  failure_signature: decrypt failure on chunk mismatch
+  observability: client decrypt error log
+  tests:
+  - T-070
+  requirements:
+  - R03
+  - R11
+  failure_modes:
+  - FM-053
+  evidence: V
+  owner: unassigned
+  notes: Changing it breaks cross-client decryption.
+- id: P-009
+  name: encryption_overhead_per_chunk
+  domain: size
+  description: Authentication tag bytes per encrypted chunk.
+  unit: bytes
+  type: integer
+  levels:
+  - value: 17
+    role: nominal
+  default: 17
+  where_set: crypto.dart:816-831 (Sodium abytes)
+  size_sensitive: true
+  size_formula: overhead = 17 x chunks = 844,288 B at 194 GiB
+  failure_signature: size mismatch (EncSizeMismatchError) if client and server disagree
+  observability: client log
+  tests:
+  - T-001
+  - T-070
+  requirements:
+  - R10
+  - R11
+  failure_modes:
+  - FM-002
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-010
+  name: max_multipart_part_count
+  domain: size
+  description: Maximum number of parts per multipart upload.
+  unit: count
+  type: integer
+  levels:
+  - value: 10000
+    role: nominal
+  - value: 9933
+    role: high-edge
+  - value: 10001
+    role: forbidden
+  - value: 1
+    role: low-edge
+  default: 10000
+  where_set: server/pkg/controller/file.go:82
+  size_sensitive: true
+  size_formula: parts = ceil(enc_bytes / part_size)
+  failure_signature: HTTP 400 'multipart upload cannot exceed 10000 parts'
+  observability: museum log message at file.go:1126,1205
+  tests:
+  - T-002
+  - T-003
+  - T-020
+  requirements:
+  - R10
+  failure_modes:
+  - FM-003
+  - FM-042
+  evidence: V
+  owner: unassigned
+  notes: S3 and Garage-class backends also cap at 10,000 [A]; per-backend check in T-020.
+- id: P-011
+  name: multipart_part_size
+  domain: size
+  description: Part size the client uses for multipart upload.
+  unit: MiB
+  type: integer
+  levels:
+  - value: 20
+    role: nominal
+  - value: 5
+    role: low-edge
+  - value: 64
+    role: alt
+  - value: 5120
+    role: high-edge
+  default: 20
+  where_set: mobile/apps/photos/lib/core/constants.dart:38
+  size_sensitive: true
+  size_formula: parts = ceil(enc / part_size); ceiling = 10,000 x part_size
+  failure_signature: part count above 10,000 if part size shrinks
+  observability: client log 'Uploading part i / n'
+  tests:
+  - T-002
+  - T-003
+  - T-020
+  - T-021
+  requirements:
+  - R10
+  - R14
+  failure_modes:
+  - FM-003
+  - FM-010
+  evidence: V
+  owner: unassigned
+  notes: Raising part size to 64 MiB lifts the ceiling to 625 GiB (10,000 x 64 MiB). It needs a client
+    change.
+- id: P-012
+  name: web_chunks_per_part
+  domain: size
+  description: Web client packs this many 4 MiB chunks into one multipart part.
+  unit: count
+  type: integer
+  levels:
+  - value: 5
+    role: nominal
+  default: 5
+  where_set: web/packages/gallery/services/upload/upload-service.ts:95
+  size_sensitive: true
+  size_formula: part = 5 x 4 MiB = 20 MiB
+  failure_signature: n/a
+  observability: web console
+  tests:
+  - T-053
+  requirements:
+  - R10
+  - R20
+  failure_modes:
+  - FM-003
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-013
+  name: min_multipart_part_size
+  domain: size
+  description: Smallest part the server accepts when more than one part is needed.
+  unit: MiB
+  type: integer
+  levels:
+  - value: 5
+    role: nominal
+  - value: 4
+    role: forbidden
+  default: 5
+  where_set: server/ente/upload.go:13,72-74
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: 400 'partLength must be at least 5 MiB'
+  observability: museum log
+  tests:
+  - T-002
+  requirements:
+  - R10
+  failure_modes: []
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-014
+  name: max_multipart_part_size
+  domain: size
+  description: Largest single part the server accepts.
+  unit: GiB
+  type: integer
+  levels:
+  - value: 5
+    role: nominal
+  - value: 6
+    role: forbidden
+  default: 5
+  where_set: server/ente/upload.go:14,69-71
+  size_sensitive: true
+  size_formula: single-PUT and part ceiling at 5 GiB on AWS S3 [A]
+  failure_signature: 400 'partLength must be between 1 byte and 5 GiB'
+  observability: museum log
+  tests:
+  - T-002
+  - T-021
+  requirements:
+  - R10
+  failure_modes: []
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-015
+  name: min_multipart_upload_size
+  domain: size
+  description: Smallest object that may use multipart.
+  unit: MiB
+  type: integer
+  levels:
+  - value: 16
+    role: nominal
+  - value: 15
+    role: forbidden
+  default: 16
+  where_set: server/ente/upload.go:15,66-68
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: 400 'multipart uploads require a contentLength of at least 16 MiB'
+  observability: museum log
+  tests:
+  - T-002
+  requirements:
+  - R10
+  failure_modes: []
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-016
+  name: library_total_size
+  domain: size
+  description: Total encrypted library size per household.
+  unit: TB
+  type: float
+  levels:
+  - value: 12
+    role: nominal
+  - value: 20
+    role: high-edge
+  - value: 40
+    role: alt
+  - value: 0
+    role: low-edge
+  default: 12
+  where_set: owner requirement R09
+  size_sensitive: true
+  size_formula: pool_needed = library x (1 + snapshot_overhead) / usable_fraction
+  failure_signature: pool above 80 percent full
+  observability: ZFS pool capacity metric
+  tests:
+  - T-082
+  - T-083
+  requirements:
+  - R09
+  - R25
+  failure_modes:
+  - FM-020
+  - FM-040
+  evidence: A
+  owner: unassigned
+  notes: Owner figures from CRITERIA.md; no measurement.
+- id: P-017
+  name: library_item_count
+  domain: size
+  description: Number of files in the library.
+  unit: count
+  type: integer
+  levels:
+  - value: 100000
+    role: nominal
+  - value: 1000000
+    role: high-edge
+  - value: 10000000
+    role: forbidden
+  default: 100000
+  where_set: unmeasured
+  size_sensitive: true
+  size_formula: sync diff size and DB rows grow linearly
+  failure_signature: slow sync, large list responses
+  observability: museum latency histograms
+  tests:
+  - T-103
+  requirements:
+  - R09
+  failure_modes: []
+  evidence: U
+  owner: unassigned
+  notes: Spike E0-S6 measures list and diff latency at 1e6 rows.
+- id: P-018
+  name: per_user_storage_quota
+  domain: size
+  description: Subscription storage allowance of an account or family plan.
+  unit: GB
+  type: integer
+  levels:
+  - value: 0
+    role: low-edge
+  - value: 50
+    role: boundary
+  - value: 51
+    role: nominal
+  - value: 20000
+    role: high-edge
+  default: 20000
+  where_set: server/pkg/controller/usage.go:200-203; admin update-subscription --no-limit
+  size_sensitive: true
+  size_formula: reject iff usage + size > limit + 50 MiB
+  failure_signature: ErrStorageLimitExceeded; client StorageLimitExceededError
+  observability: museum log 'subscription Storage Limit Exceeded'
+  tests:
+  - T-006
+  requirements:
+  - R09
+  - R22
+  failure_modes:
+  - FM-018
+  - FM-019
+  evidence: V
+  owner: unassigned
+  notes: Self-hosted quota set with `ente admin update-subscription --no-limit True` [V EVIDENCE.md section
+    5].
+- id: P-019
+  name: storage_overflow_allowance
+  domain: size
+  description: Extra bytes allowed above the subscription limit.
+  unit: MiB
+  type: integer
+  levels:
+  - value: 50
+    role: nominal
+  default: 50
+  where_set: server/pkg/controller/file.go:74; usage.go:202
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: none
+  observability: n/a
+  tests:
+  - T-006
+  requirements:
+  - R09
+  failure_modes:
+  - FM-018
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-020
+  name: member_storage_limit
+  domain: size
+  description: Per-member cap inside a family plan.
+  unit: GB
+  type: integer
+  levels:
+  - value: 0
+    role: low-edge
+  - value: 50
+    role: boundary
+  - value: 200
+    role: nominal
+  - value: null
+    role: alt
+  default: 200
+  where_set: server/pkg/controller/usage.go:223-233
+  size_sensitive: true
+  size_formula: reject iff member_usage + size > member_limit + 50 MiB
+  failure_signature: ErrStorageLimitExceeded for the member
+  observability: museum log 'member Storage Limit Exceeded'
+  tests:
+  - T-006
+  - T-094
+  requirements:
+  - R22
+  failure_modes:
+  - FM-019
+  evidence: V
+  owner: unassigned
+  notes: Null means no per-member cap. A cap is the main defense against H-10.
+- id: P-021
+  name: upload_concurrency
+  domain: client-runtime
+  description: Concurrent uploads and concurrent video uploads on one client.
+  unit: count
+  type: integer
+  levels:
+  - value: 4
+    role: nominal
+  - value: 2
+    role: nominal
+  - value: 1
+    role: low-edge
+  default: 4
+  where_set: mobile/apps/photos/lib/module/upload/service/file_uploader.dart:53-54
+  size_sensitive: true
+  size_formula: disk = sum over active uploads of 2 x file size
+  failure_signature: two 50 GB uploads need 200 GB of temp space
+  observability: client log of active uploads
+  tests:
+  - T-012
+  - T-047
+  requirements:
+  - R14
+  failure_modes:
+  - FM-008
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-022
+  name: video_format
+  domain: media
+  description: Video container, codec and HDR transfer of the original.
+  unit: none
+  type: enum
+  levels:
+  - value: HEVC Main10 HLG (iPhone default HDR)
+    role: nominal
+  - value: HEVC Main10 HDR10 (PQ)
+    role: nominal
+  - value: Dolby Vision profile 8.4 (HLG base)
+    role: nominal
+  - value: Dolby Vision profile 5
+    role: alt
+  - value: ProRes 422 HQ MOV
+    role: alt
+  - value: ProRes Log (iPhone 15 Pro and later)
+    role: alt
+  - value: H.264 SDR
+    role: alt
+  - value: MV-HEVC spatial video
+    role: alt
+  - value: AV1 or VP9 in WebM
+    role: forbidden
+  default: HEVC Main10 HLG (iPhone default HDR)
+  where_set: source asset
+  size_sensitive: true
+  size_formula: bitrate x duration / 8 = bytes
+  failure_signature: player shows SDR or fails to open
+  observability: ffprobe on exported file; display HDR indicator
+  tests:
+  - T-060
+  - T-061
+  - T-100
+  requirements:
+  - R10
+  - R11
+  - R12
+  failure_modes:
+  - FM-025
+  - FM-026
+  evidence: I
+  owner: unassigned
+  notes: iPhone 12 and later record Dolby Vision profile 8.4 [A]. The level names come from SPEC.md; Apple
+    formats are not read from source here.
+- id: P-023
+  name: video_bitrate
+  domain: media
+  description: Average video bitrate of the original.
+  unit: Mbps
+  type: float
+  levels:
+  - value: 20
+    role: low-edge
+  - value: 100
+    role: nominal
+  - value: 240
+    role: high-edge
+  default: 100
+  where_set: source asset [U]
+  size_sensitive: true
+  size_formula: duration_s = bytes x 8 / bitrate; 50 GB at 100 Mbps = 4,000 s = 66.7 min
+  failure_signature: implausible durations mean wrong bitrate assumption
+  observability: ffprobe format=bit_rate
+  tests:
+  - T-060
+  requirements:
+  - R10
+  failure_modes:
+  - FM-041
+  evidence: U
+  owner: unassigned
+  notes: Measure on a real iPhone clip; do not assume.
+- id: P-024
+  name: video_duration
+  domain: media
+  description: Duration of the video.
+  unit: s
+  type: integer
+  levels:
+  - value: 1
+    role: low-edge
+  - value: 60
+    role: boundary
+  - value: 4000
+    role: nominal
+  - value: 36000
+    role: high-edge
+  default: 4000
+  where_set: source asset
+  size_sensitive: true
+  size_formula: affects preview auto-gen (60 s), ML frame sampling, thumbnail time
+  failure_signature: preview skipped above 60 s
+  observability: client log 'Skip Preview due to size'
+  tests:
+  - T-063
+  - T-065
+  requirements:
+  - R10
+  - R21
+  failure_modes:
+  - FM-051
+  evidence: V
+  owner: unassigned
+  notes: Auto preview needs size under 500 MiB and duration at most 60 s (video_preview_service.dart:1218).
+- id: P-025
+  name: audio_tracks
+  domain: media
+  description: Number and type of audio tracks, including spatial audio.
+  unit: count
+  type: integer
+  levels:
+  - value: 1
+    role: nominal
+  - value: 0
+    role: low-edge
+  - value: 4
+    role: high-edge
+  default: 1
+  where_set: source asset
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: audio loss after export
+  observability: ffprobe stream list diff
+  tests:
+  - T-072
+  requirements:
+  - R11
+  failure_modes: []
+  evidence: I
+  owner: unassigned
+  notes: ''
+- id: P-026
+  name: live_photo_pair
+  domain: media
+  description: Live Photo stored as image plus video; uploaded as a zip.
+  unit: none
+  type: boolean
+  levels:
+  - value: true
+    role: nominal
+  - value: false
+    role: alt
+  default: true
+  where_set: EVIDENCE.md section 3 [V]
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: export yields two files; hash oracle differs
+  observability: CLI export log
+  tests:
+  - T-049
+  requirements:
+  - R12
+  - R33
+  failure_modes:
+  - FM-032
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-027
+  name: asset_subtype
+  domain: media
+  description: 'Apple asset subtype: ProRAW, burst, cinematic, slow motion, time-lapse, portrait.'
+  unit: none
+  type: enum
+  levels:
+  - value: ProRAW DNG
+    role: alt
+  - value: burst
+    role: alt
+  - value: cinematic
+    role: alt
+  - value: slow motion
+    role: alt
+  - value: time-lapse
+    role: alt
+  - value: portrait
+    role: alt
+  - value: plain
+    role: nominal
+  default: plain
+  where_set: PhotoKit
+  size_sensitive: true
+  size_formula: cinematic and ProRAW originals are large
+  failure_signature: depth or edit data dropped
+  observability: export diff
+  tests:
+  - T-048
+  requirements:
+  - R12
+  - R31
+  failure_modes:
+  - FM-031
+  evidence: U
+  owner: unassigned
+  notes: ''
+- id: P-028
+  name: asset_edit_state
+  domain: media
+  description: Whether the asset has Apple Photos edits.
+  unit: none
+  type: enum
+  levels:
+  - value: unedited
+    role: nominal
+  - value: edited with adjustment data
+    role: alt
+  - value: edited video trim
+    role: alt
+  default: unedited
+  where_set: mobile/apps/photos/lib/module/upload/upload_data.dart:197
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: uploaded bytes are the edited rendition, not the original
+  observability: hash vs original-resource export
+  tests:
+  - T-048
+  requirements:
+  - R11
+  - R31
+  failure_modes:
+  - FM-031
+  evidence: U
+  owner: unassigned
+  notes: 'H-15: asset.originFile semantics come from photo_manager 3.11.0, not read here.'
+- id: P-029
+  name: ios_device_class
+  domain: source-device
+  description: iPhone or iPad model and RAM class.
+  unit: none
+  type: enum
+  levels:
+  - value: iPhone 6 GB RAM
+    role: nominal
+  - value: iPhone 8 GB RAM
+    role: nominal
+  - value: iPad
+    role: alt
+  - value: older iPhone 3 GB RAM
+    role: low-edge
+  default: iPhone 8 GB RAM
+  where_set: test device inventory
+  size_sensitive: true
+  size_formula: memory and thermals bound passes
+  failure_signature: jetsam kill
+  observability: device crash logs
+  tests:
+  - T-046
+  - T-043
+  requirements:
+  - R18
+  failure_modes:
+  - FM-028
+  evidence: U
+  owner: unassigned
+  notes: ''
+- id: P-030
+  name: ios_version
+  domain: source-device
+  description: iOS or iPadOS version.
+  unit: none
+  type: text
+  levels:
+  - value: current
+    role: nominal
+  - value: current minus 1
+    role: alt
+  - value: current minus 2
+    role: low-edge
+  default: current
+  where_set: test device inventory
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: API drift
+  observability: app logs
+  tests:
+  - T-040
+  - T-050
+  requirements:
+  - R18
+  failure_modes: []
+  evidence: U
+  owner: unassigned
+  notes: ''
+- id: P-031
+  name: device_free_storage
+  domain: source-device
+  description: Free flash on the phone at upload start.
+  unit: GB
+  type: float
+  levels:
+  - value: 0
+    role: low-edge
+  - value: 60
+    role: boundary
+  - value: 100
+    role: boundary
+  - value: 120
+    role: nominal
+  - value: 250
+    role: high-edge
+  default: 120
+  where_set: device
+  size_sensitive: true
+  size_formula: needed = 2 x size + iCloud staging (SS-22); 50 GB needs at least 100 GB
+  failure_signature: FileSystemException errno 28 or 69 (isDeviceStorageFullError)
+  observability: client log 'Device storage is full'
+  tests:
+  - T-041
+  - T-047
+  requirements:
+  - R13
+  - R18
+  failure_modes:
+  - FM-008
+  evidence: I
+  owner: unassigned
+  notes: No pre-check exists (SS-23); the failure appears only after hashing and part of the copy.
+- id: P-032
+  name: icloud_storage_state
+  domain: source-device
+  description: 'Where the original lives: on device, iCloud only (Optimized Storage), or downloading.'
+  unit: none
+  type: enum
+  levels:
+  - value: on device
+    role: nominal
+  - value: iCloud only
+    role: nominal
+  - value: download in progress
+    role: alt
+  - value: iCloud unavailable
+    role: forbidden
+  default: iCloud only
+  where_set: PhotoKit
+  size_sensitive: true
+  size_formula: download time = size x 8 / WAN rate; 50 GB at 100 Mbps = 4,000 s
+  failure_signature: PHPhotosErrorDomain 3169 'iCloud Photos download failed'
+  observability: InvalidFileError photosResourceUnavailable (upload_data.dart:204-212)
+  tests:
+  - T-041
+  - T-042
+  requirements:
+  - R13
+  - R14
+  - R33
+  failure_modes:
+  - FM-007
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-033
+  name: power_thermal_state
+  domain: source-device
+  description: Charging state, battery level, Low Power Mode and thermal state.
+  unit: none
+  type: enum
+  levels:
+  - value: charging, normal thermal
+    role: nominal
+  - value: battery below 20 percent
+    role: low-edge
+  - value: Low Power Mode on
+    role: alt
+  - value: thermal serious
+    role: alt
+  default: charging, normal thermal
+  where_set: device
+  size_sensitive: true
+  size_formula: long transfers raise temperature; OS throttles
+  failure_signature: transfer slows or pauses
+  observability: client progress and OS thermal logs
+  tests:
+  - T-043
+  requirements:
+  - R14
+  - R18
+  failure_modes:
+  - FM-030
+  evidence: U
+  owner: unassigned
+  notes: FAQ requires power, Wi-Fi, open app and awake screen [V EVIDENCE.md section 3].
+- id: P-034
+  name: app_lifecycle_state
+  domain: source-device
+  description: Foreground, background, locked or swiped away.
+  unit: none
+  type: enum
+  levels:
+  - value: foreground, screen on
+    role: nominal
+  - value: foreground, auto-lock allowed
+    role: alt
+  - value: background
+    role: alt
+  - value: device locked
+    role: alt
+  - value: app swiped away
+    role: alt
+  - value: device rebooted
+    role: alt
+  default: foreground, screen on
+  where_set: device
+  size_sensitive: true
+  size_formula: 50 GB at 20 Mbps needs 5.56 h of eligible time
+  failure_signature: upload stops; resumes at next launch
+  observability: client log 'Resuming multipart upload'
+  tests:
+  - T-043
+  - T-044
+  requirements:
+  - R14
+  - R18
+  failure_modes:
+  - FM-009
+  - FM-029
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-035
+  name: ios_background_modes
+  domain: source-device
+  description: UIBackgroundModes and BGTask identifiers.
+  unit: none
+  type: text
+  levels:
+  - value: audio, fetch, processing, remote-notification
+    role: nominal
+  default: audio, fetch, processing, remote-notification
+  where_set: mobile/apps/photos/ios/Runner/Info.plist:94-100
+  size_sensitive: true
+  size_formula: BG processing is time-limited by iOS [A]
+  failure_signature: no transfer while suspended
+  observability: BGTask logs
+  tests:
+  - T-043
+  requirements:
+  - R14
+  - R18
+  failure_modes:
+  - FM-009
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-036
+  name: push_wakeup_available
+  domain: source-device
+  description: Whether silent push can wake the self-hosted app.
+  unit: none
+  type: boolean
+  levels:
+  - value: false
+    role: nominal
+  - value: true
+    role: alt
+  default: false
+  where_set: server/pkg/controller/push.go:34,59 (FCM scope)
+  size_sensitive: true
+  size_formula: no wake-ups, so uploads continue only in the foreground or short BG windows
+  failure_signature: backup stalls when app is not opened
+  observability: last-sync age metric
+  tests:
+  - T-043
+  requirements:
+  - R14
+  - R18
+  failure_modes:
+  - FM-009
+  evidence: I
+  owner: unassigned
+  notes: Spike E0-S4 tests foreground-only operation.
+- id: P-037
+  name: android_background_policy
+  domain: source-device
+  description: Android battery optimization and foreground service behavior on GrapheneOS.
+  unit: none
+  type: enum
+  levels:
+  - value: unrestricted
+    role: nominal
+  - value: optimized
+    role: alt
+  - value: restricted
+    role: low-edge
+  default: unrestricted
+  where_set: device settings
+  size_sensitive: true
+  size_formula: long uploads killed under restriction
+  failure_signature: upload stops silently
+  observability: client log
+  tests:
+  - T-051
+  requirements:
+  - R19
+  - R14
+  failure_modes:
+  - FM-009
+  evidence: U
+  owner: unassigned
+  notes: ''
+- id: P-038
+  name: temp_file_protection_class
+  domain: client-runtime
+  description: iOS data-protection class of temporary and encrypted files.
+  unit: none
+  type: enum
+  levels:
+  - value: CompleteUntilFirstUserAuthentication (iOS default) [A]
+    role: nominal
+  - value: Complete
+    role: alt
+  - value: None
+    role: alt
+  default: CompleteUntilFirstUserAuthentication (iOS default) [A]
+  where_set: no NSFileProtection key found in ios/ by grep [V]
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: write or read denied while locked (only if Complete)
+  observability: NSFileReadNoPermissionError
+  tests:
+  - T-045
+  requirements:
+  - R14
+  - R18
+  failure_modes:
+  - FM-029
+  evidence: U
+  owner: unassigned
+  notes: 'H-11: default class is Apple documentation, not read here.'
+- id: P-039
+  name: file_hash_algorithm
+  domain: crypto
+  description: Hash computed over the whole original for deduplication.
+  unit: none
+  type: enum
+  levels:
+  - value: BLAKE2b (libsodium generichash)
+    role: nominal
+  default: BLAKE2b (libsodium generichash)
+  where_set: mobile/apps/photos/plugins/ente_crypto/lib/src/crypto.dart:810-814
+  size_sensitive: true
+  size_formula: one full read of the source; streamed in 4 MiB reads (hashChunkSize, crypto.dart:18)
+  failure_signature: slow start before upload
+  observability: client log
+  tests:
+  - T-047
+  - T-072
+  requirements:
+  - R16
+  - R11
+  failure_modes:
+  - FM-041
+  - FM-048
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-040
+  name: full_file_passes
+  domain: client-runtime
+  description: Number of full read and write passes over the file before and during upload.
+  unit: count
+  type: integer
+  levels:
+  - value: 3
+    role: nominal
+  - value: 2
+    role: alt
+  - value: 1
+    role: alt
+  default: 3
+  where_set: upload_data.dart:197 (copy), :53 (hash), file_uploader.dart:569 (encrypt+MD5)
+  size_sensitive: true
+  size_formula: reads >= 3 (hash, encrypt, upload) and writes >= 2 (PhotoKit copy, ciphertext); 50 GB gives
+    150 GB read, 100 GB written
+  failure_signature: wall-clock multiplies
+  observability: client log timestamps per stage
+  tests:
+  - T-047
+  requirements:
+  - R14
+  - R18
+  failure_modes:
+  - FM-041
+  evidence: I
+  owner: unassigned
+  notes: H-16. The MD5 is computed inside encryptFileWithMD5 [A].
+- id: P-041
+  name: http_connect_timeout
+  domain: client-runtime
+  description: Dio connect timeout.
+  unit: s
+  type: integer
+  levels:
+  - value: 15
+    role: nominal
+  default: 15
+  where_set: mobile/apps/photos/lib/core/network/network.dart:25-26,73
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: DioException connectionTimeout on bad link
+  observability: client log
+  tests:
+  - T-030
+  requirements:
+  - R14
+  failure_modes:
+  - FM-046
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-042
+  name: http_send_receive_timeout
+  domain: client-runtime
+  description: Dio send and receive timeouts for part PUT.
+  unit: s
+  type: integer
+  levels:
+  - value: 0
+    role: nominal
+  - value: 60
+    role: alt
+  - value: 300
+    role: alt
+  default: 0
+  where_set: network.dart (only connectTimeout is set) [V by grep]
+  size_sensitive: true
+  size_formula: part of 20 MiB at 1 Mbps = 168 s
+  failure_signature: if a timeout applies, parts fail on slow links; if none, hung sockets wait forever
+  observability: client log
+  tests:
+  - T-030
+  - T-031
+  requirements:
+  - R14
+  failure_modes:
+  - FM-010
+  - FM-046
+  evidence: U
+  owner: unassigned
+  notes: Default 0 means none in Dio [A]; adapter idle timeouts [U].
+- id: P-043
+  name: part_put_max_attempts
+  domain: client-runtime
+  description: Immediate retries of a part PUT.
+  unit: count
+  type: integer
+  levels:
+  - value: 3
+    role: nominal
+  - value: 1
+    role: low-edge
+  default: 3
+  where_set: mobile/apps/photos/lib/module/upload/service/multipart.dart:30,367-373
+  size_sensitive: true
+  size_formula: retries only on HTTP 520
+  failure_signature: any other failure leaves the part loop
+  observability: client log 'Multipart part PUT received HTTP 520'
+  tests:
+  - T-031
+  - T-032
+  - T-033
+  requirements:
+  - R14
+  failure_modes:
+  - FM-010
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-044
+  name: origin_file_timeout
+  domain: client-runtime
+  description: Timeout before the second originFile call.
+  unit: s
+  type: integer
+  levels:
+  - value: 15
+    role: nominal
+  default: 15
+  where_set: mobile/apps/photos/lib/module/upload/upload_data.dart:197-203
+  size_sensitive: true
+  size_formula: iCloud original download of 50 GB takes about 4,000 s at 100 Mbps; first call is not cancelled
+  failure_signature: two parallel PhotoKit requests
+  observability: client log 'Origin file fetch timed out'
+  tests:
+  - T-042
+  requirements:
+  - R13
+  - R14
+  failure_modes:
+  - FM-007
+  evidence: V
+  owner: unassigned
+  notes: H-14, H-46.
+- id: P-045
+  name: asset_lookup_timeout
+  domain: client-runtime
+  description: Timeout for PhotoKit asset lookup.
+  unit: s
+  type: integer
+  levels:
+  - value: 3
+    role: nominal
+  default: 3
+  where_set: upload_data.dart:167
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: retry on slow PhotoKit
+  observability: client log
+  tests:
+  - T-042
+  requirements:
+  - R13
+  failure_modes: []
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-046
+  name: upload_lock_sweep_age
+  domain: client-runtime
+  description: Age after which init releases an upload lock.
+  unit: h
+  type: integer
+  levels:
+  - value: 4
+    role: nominal
+  default: 4
+  where_set: mobile/apps/photos/lib/module/upload/service/file_uploader.dart:76,127-130
+  size_sensitive: true
+  size_formula: 50 GB at 20 Mbps = 5.56 h > 4 h
+  failure_signature: second process re-acquires the lock and uploads the same file again
+  observability: client log 'Upload lock database failure' / lock data
+  tests:
+  - T-044
+  - T-012
+  requirements:
+  - R14
+  - R16
+  failure_modes:
+  - FM-006
+  evidence: V
+  owner: unassigned
+  notes: 'H-47: effect depends on whether the sweep runs while an upload still progresses.'
+- id: P-047
+  name: upload_state_store
+  domain: client-runtime
+  description: SQLite per-part state for resume.
+  unit: rows
+  type: integer
+  levels:
+  - value: 2385
+    role: nominal
+  - value: 9933
+    role: high-edge
+  default: 2385
+  where_set: mobile/apps/photos/lib/db/upload_locks_db.dart
+  size_sensitive: true
+  size_formula: rows = parts; 2,385 at 50 GB, 9,933 at 194 GiB
+  failure_signature: resume loses part status if DB cleared
+  observability: SQLite row count
+  tests:
+  - T-044
+  requirements:
+  - R14
+  failure_modes:
+  - FM-012
+  evidence: I
+  owner: unassigned
+  notes: ''
+- id: P-048
+  name: resume_requires_ciphertext
+  domain: client-runtime
+  description: Whether resume needs the encrypted temp file still on disk.
+  unit: none
+  type: boolean
+  levels:
+  - value: true
+    role: nominal
+  default: true
+  where_set: multipart.dart:170-250 (MultiPartFileMissingError discards)
+  size_sensitive: true
+  size_formula: iOS may purge tmp or user frees space; then restart from zero
+  failure_signature: MultiPartFileMissingError
+  observability: client log
+  tests:
+  - T-044
+  requirements:
+  - R14
+  failure_modes:
+  - FM-012
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-049
+  name: download_chunk_size
+  domain: client-runtime
+  description: Ranged download chunk size.
+  unit: MiB
+  type: integer
+  levels:
+  - value: 40
+    role: nominal
+  default: 40
+  where_set: mobile/apps/photos/lib/module/download/manager.dart:15
+  size_sensitive: true
+  size_formula: chunks = ceil(enc / 40 MiB); 1,193 at 50 GB
+  failure_signature: chunk validation on resume
+  observability: download log
+  tests:
+  - T-062
+  requirements:
+  - R10
+  - R26
+  failure_modes:
+  - FM-024
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-050
+  name: download_disk_multiplier
+  domain: client-runtime
+  description: Disk needed during download, combine and decrypt.
+  unit: x file size
+  type: float
+  levels:
+  - value: 2
+    role: nominal
+  - value: 3
+    role: high-edge
+  default: 2
+  where_set: manager.dart:236,403
+  size_sensitive: true
+  size_formula: 'peak is about 2 x: each chunk is deleted as it joins the combined file (manager.dart:407-411), then the encrypted and decrypted files coexist until decrypt ends (decrypt.dart:251), then the decrypted file and its cache copy coexist (file.dart:343-350)'
+  failure_signature: storage-full during combine or decrypt
+  observability: client log
+  tests:
+  - T-062
+  requirements:
+  - R10
+  - R18
+  failure_modes:
+  - FM-024
+  evidence: I
+  owner: unassigned
+  notes: Measure the real peak (T-062). The multiplier follows from the code paths cited; no device has run them. CORRECTIONS.md C-01.
+- id: P-051
+  name: video_cache_limits
+  domain: client-runtime
+  description: VideoCacheManager size, count and age limits.
+  unit: none
+  type: text
+  levels:
+  - value: 50 objects, 3 d stale period, no byte cap
+    role: nominal
+  default: 50 objects, 3 d stale period, no byte cap
+  where_set: mobile/apps/photos/lib/core/cache/video_cache_manager.dart:6-8; used at module/download/file.dart:185-200,343-349
+  size_sensitive: true
+  size_formula: no byte cap, so each cached original stays until it goes stale or a 51st object arrives; five 50 GB videos hold 250 GB
+  failure_signature: device fills with cached originals; repeated 50 GB download after eviction
+  observability: cache stats
+  tests:
+  - T-062
+  - T-060
+  requirements:
+  - R21
+  failure_modes:
+  - FM-050
+  evidence: V
+  owner: unassigned
+  notes: 'Corrected from unknown: the limits come from the cache configuration, not from a measurement. The eviction behavior follows the flutter_cache_manager library [A]. CORRECTIONS.md C-02.'
+- id: P-052
+  name: video_preview_auto_limits
+  domain: client-runtime
+  description: Automatic SDR preview generation limits.
+  unit: none
+  type: text
+  levels:
+  - value: size < 500 MiB and duration <= 60 s
+    role: nominal
+  default: size < 500 MiB and duration <= 60 s
+  where_set: mobile/apps/photos/lib/services/video_preview_service.dart:1218
+  size_sensitive: true
+  size_formula: HDR originals never get an auto preview
+  failure_signature: no streaming preview
+  observability: log 'Skip Preview due to size'
+  tests:
+  - T-063
+  requirements:
+  - R21
+  - R10
+  failure_modes:
+  - FM-026
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-053
+  name: desktop_memory_limit
+  domain: client-runtime
+  description: Electron process memory limit.
+  unit: GB
+  type: integer
+  levels:
+  - value: 4
+    role: nominal
+  default: 4
+  where_set: desktop docs [A]
+  size_sensitive: true
+  size_formula: operations that load whole files fail near 4 GB
+  failure_signature: renderer crash
+  observability: desktop log
+  tests:
+  - T-052
+  requirements:
+  - R20
+  failure_modes:
+  - FM-027
+  evidence: A
+  owner: unassigned
+  notes: H-21. Desktop ffmpeg runs natively by path [V ffmpeg-worker.ts:166-201].
+- id: P-054
+  name: web_ffmpeg_wasm_load
+  domain: client-runtime
+  description: Browser loads the whole File into ffmpeg-wasm for metadata.
+  unit: none
+  type: boolean
+  levels:
+  - value: true
+    role: nominal
+  default: true
+  where_set: web/packages/gallery/services/ffmpeg/index.ts [V EVIDENCE.md]
+  size_sensitive: true
+  size_formula: memory = file size
+  failure_signature: tab crash above a few GB
+  observability: browser console
+  tests:
+  - T-053
+  requirements:
+  - R20
+  failure_modes:
+  - FM-027
+  evidence: V
+  owner: unassigned
+  notes: H-20.
+- id: P-055
+  name: ios_memory_entitlement
+  domain: client-runtime
+  description: increased-memory-limit entitlement.
+  unit: none
+  type: boolean
+  levels:
+  - value: true
+    role: nominal
+  - value: false
+    role: alt
+  default: true
+  where_set: ios/Runner entitlements [V EVIDENCE.md section 7]
+  size_sensitive: true
+  size_formula: bounds buffers during hash/encrypt
+  failure_signature: jetsam
+  observability: crash logs
+  tests:
+  - T-046
+  requirements:
+  - R18
+  failure_modes:
+  - FM-028
+  evidence: V
+  owner: unassigned
+  notes: Own bundle ID needs its own entitlement provisioning.
+- id: P-056
+  name: link_throughput
+  domain: transport
+  description: Sustained client-to-NAS throughput.
+  unit: Mbps
+  type: float
+  levels:
+  - value: 1
+    role: low-edge
+  - value: 2.755
+    role: boundary
+  - value: 5
+    role: alt
+  - value: 20
+    role: nominal
+  - value: 100
+    role: nominal
+  - value: 1000
+    role: high-edge
+  default: 20
+  where_set: network
+  size_sensitive: true
+  size_formula: 't = enc_bytes x 8 / rate: 194 GiB takes 23.1 h at 20 Mbps and 92.6 h at 5 Mbps; below
+    2.755 Mbps it exceeds 7 d'
+  failure_signature: URL expiry, user abandonment
+  observability: client progress; museum/S3 logs
+  tests:
+  - T-030
+  requirements:
+  - R08
+  - R14
+  failure_modes:
+  - FM-004
+  - FM-046
+  evidence: I
+  owner: unassigned
+  notes: ''
+- id: P-057
+  name: rtt_loss_mtu
+  domain: transport
+  description: Round-trip time, packet loss and path MTU.
+  unit: ms / percent / bytes
+  type: text
+  levels:
+  - value: LAN 1 ms, 0 percent, 1500
+    role: nominal
+  - value: VPN 40 ms, 1 percent, 1420
+    role: alt
+  - value: loss 5 percent
+    role: high-edge
+  default: LAN 1 ms, 0 percent, 1500
+  where_set: netem profile
+  size_sensitive: true
+  size_formula: TCP throughput falls with loss and RTT
+  failure_signature: stalls, retransmits
+  observability: iperf and client timings
+  tests:
+  - T-030
+  - T-031
+  requirements:
+  - R08
+  - R14
+  failure_modes:
+  - FM-046
+  evidence: U
+  owner: unassigned
+  notes: ''
+- id: P-058
+  name: http_version
+  domain: transport
+  description: HTTP version between client and S3 endpoint or museum.
+  unit: none
+  type: enum
+  levels:
+  - value: HTTP/1.1
+    role: nominal
+  - value: HTTP/2
+    role: alt
+  - value: HTTP/3
+    role: forbidden
+  default: HTTP/1.1
+  where_set: reverse proxy config
+  size_sensitive: true
+  size_formula: h2 produced SignatureDoesNotMatch with Garage (#10501) and Android stalls behind Caddy
+    (#10616) [A]
+  failure_signature: 403 SignatureDoesNotMatch; stalled PUT
+  observability: proxy and S3 logs
+  tests:
+  - T-024
+  requirements:
+  - R08
+  failure_modes:
+  - FM-014
+  - FM-015
+  evidence: A
+  owner: unassigned
+  notes: ''
+- id: P-059
+  name: reverse_proxy_limits
+  domain: transport
+  description: Proxy body-size limit, request buffering and read/send timeouts.
+  unit: none
+  type: text
+  levels:
+  - value: no body limit, buffering off, 3600 s timeouts
+    role: nominal
+  - value: nginx default 1 MiB body limit
+    role: forbidden
+  default: no body limit, buffering off, 3600 s timeouts
+  where_set: proxy config
+  size_sensitive: true
+  size_formula: a buffered 20 MiB part needs 20 MiB of spool; nginx default client_max_body_size is 1
+    MiB [A]
+  failure_signature: 413 or 504 on part PUT or download
+  observability: proxy error log
+  tests:
+  - T-024
+  requirements:
+  - R08
+  failure_modes:
+  - FM-015
+  evidence: A
+  owner: unassigned
+  notes: ''
+- id: P-060
+  name: presigned_host_binding
+  domain: transport
+  description: Host name embedded in presigned URLs must equal the name clients use.
+  unit: none
+  type: text
+  levels:
+  - value: one name resolvable by museum and clients
+    role: nominal
+  - value: localhost endpoint
+    role: forbidden
+  default: one name resolvable by museum and clients
+  where_set: museum.yaml s3 endpoint [V docs object-storage.md]
+  size_sensitive: true
+  size_formula: signature covers host
+  failure_signature: SignatureDoesNotMatch; OBJECT_SIZE_FETCH_FAILED
+  observability: museum log
+  tests:
+  - T-024
+  requirements:
+  - R01
+  - R08
+  failure_modes:
+  - FM-014
+  evidence: V
+  owner: unassigned
+  notes: H-06.
+- id: P-061
+  name: dns_split_horizon
+  domain: transport
+  description: LAN and VPN resolve the NAS name to different addresses.
+  unit: none
+  type: enum
+  levels:
+  - value: split horizon
+    role: nominal
+  - value: single address
+    role: alt
+  - value: public DNS only
+    role: forbidden
+  default: split horizon
+  where_set: network
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: client resolves wrong address on roaming
+  observability: dig from each network
+  tests:
+  - T-034
+  requirements:
+  - R07
+  - R08
+  failure_modes:
+  - FM-014
+  evidence: I
+  owner: unassigned
+  notes: ''
+- id: P-062
+  name: tls_trust_anchor
+  domain: transport
+  description: Certificate chain the clients trust.
+  unit: none
+  type: enum
+  levels:
+  - value: public CA via DNS challenge
+    role: nominal
+  - value: private CA installed on devices
+    role: alt
+  - value: self-signed
+    role: forbidden
+  default: public CA via DNS challenge
+  where_set: client trust store
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: TLS failure on iOS, Android or desktop
+  observability: client TLS error
+  tests:
+  - T-025
+  requirements:
+  - R07
+  - R08
+  failure_modes:
+  - FM-052
+  evidence: A
+  owner: unassigned
+  notes: ''
+- id: P-063
+  name: vpn_topology
+  domain: transport
+  description: VPN type, MTU, keepalive and flap duration.
+  unit: s
+  type: integer
+  levels:
+  - value: 0
+    role: nominal
+  - value: 60
+    role: alt
+  - value: 600
+    role: alt
+  - value: 3600
+    role: high-edge
+  default: 0
+  where_set: owner VPN
+  size_sensitive: true
+  size_formula: a flap during a 20 MiB part (about 8.4 s at 20 Mbps) kills the part PUT
+  failure_signature: part loop exit; resume
+  observability: client log
+  tests:
+  - T-031
+  requirements:
+  - R08
+  - R14
+  failure_modes:
+  - FM-046
+  evidence: I
+  owner: unassigned
+  notes: 20 MiB x 8 / 20 Mbps = 8.39 s per part.
+- id: P-064
+  name: s3_backend
+  domain: object-store
+  description: S3-compatible backend behind museum.
+  unit: none
+  type: enum
+  levels:
+  - value: Garage
+    role: nominal
+  - value: RustFS
+    role: alt
+  - value: SeaweedFS
+    role: alt
+  - value: Silo (pgsty/silo)
+    role: alt
+  - value: MinIO
+    role: alt
+  - value: Ceph RGW
+    role: alt
+  - value: filesystem path
+    role: forbidden
+  default: Garage
+  where_set: museum.yaml s3 section [V docs]
+  size_sensitive: true
+  size_formula: each backend sets its own part count, part size and copy limits
+  failure_signature: backend rejects part 10,000, ETag mismatch, CORS preflight
+  observability: backend logs; T-020 report
+  tests:
+  - T-020
+  - T-021
+  - T-022
+  - T-023
+  requirements:
+  - R01
+  - R09
+  - R10
+  failure_modes:
+  - FM-013
+  evidence: A
+  owner: unassigned
+  notes: H-05. Museum has no filesystem backend [V EVIDENCE.md section 8].
+- id: P-065
+  name: s3_backend_version
+  domain: object-store
+  description: Version of the chosen backend.
+  unit: none
+  type: text
+  levels:
+  - value: latest stable at test time
+    role: nominal
+  - value: one minor behind
+    role: alt
+  default: latest stable at test time
+  where_set: deployment
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: behavior drift on upgrade
+  observability: version string in test report
+  tests:
+  - T-020
+  - T-085
+  requirements:
+  - R29
+  failure_modes:
+  - FM-013
+  evidence: U
+  owner: unassigned
+  notes: ''
+- id: P-066
+  name: s3_addressing_style
+  domain: object-store
+  description: Path-style versus virtual-host addressing.
+  unit: none
+  type: enum
+  levels:
+  - value: path-style
+    role: nominal
+  - value: virtual-host
+    role: alt
+  default: path-style
+  where_set: museum.yaml s3.use_path_style_urls [V docs]
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: DNS wildcard needed for virtual-host
+  observability: SignatureDoesNotMatch or NXDOMAIN
+  tests:
+  - T-024
+  requirements:
+  - R01
+  failure_modes:
+  - FM-014
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-067
+  name: s3_cors_policy
+  domain: object-store
+  description: Bucket CORS rules for web upload.
+  unit: none
+  type: text
+  levels:
+  - value: AllowedHeaders *; ExposeHeaders ETag
+    role: nominal
+  - value: explicit list lacking Content-MD5, UPLOAD-URL, X-Auth-Token
+    role: forbidden
+  default: AllowedHeaders *; ExposeHeaders ETag
+  where_set: docs/docs/self-hosting/administration/object-storage.md [V]
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: browser preflight fails; mobile unaffected
+  observability: browser console
+  tests:
+  - T-020
+  - T-053
+  requirements:
+  - R20
+  failure_modes:
+  - FM-013
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-068
+  name: s3_checksum_semantics
+  domain: object-store
+  description: Content-MD5 enforcement and ETag form for single and multipart objects.
+  unit: none
+  type: enum
+  levels:
+  - value: ETag = part MD5, multipart ETag = md5-of-md5s-N
+    role: nominal
+  - value: backend ignores Content-MD5
+    role: forbidden
+  default: ETag = part MD5, multipart ETag = md5-of-md5s-N
+  where_set: backend
+  size_sensitive: true
+  size_formula: client sends Content-MD5 per part (multipart.dart:336)
+  failure_signature: BadDigest or silent corruption
+  observability: 400 BadDigest handled at multipart.dart:395-407
+  tests:
+  - T-020
+  - T-084
+  requirements:
+  - R03
+  - R11
+  failure_modes:
+  - FM-013
+  - FM-054
+  evidence: V
+  owner: unassigned
+  notes: 'H-32: museum uses HeadObject size, not the multipart ETag [V docs flow step 4]; re-check source
+    in T-084.'
+- id: P-069
+  name: s3_copyobject_limit
+  domain: object-store
+  description: Largest object one CopyObject call can copy.
+  unit: GiB
+  type: integer
+  levels:
+  - value: 5
+    role: nominal
+  - value: 6
+    role: forbidden
+  - value: 194
+    role: high-edge
+  default: 5
+  where_set: server/pkg/controller/file_copy/file_copy.go:215-222
+  size_sensitive: true
+  size_formula: 'AWS S3: 5 GiB per CopyObject [A]; other backends [U]'
+  failure_signature: copy request fails or hangs for large source
+  observability: museum log 'failed to copy'
+  tests:
+  - T-009
+  requirements:
+  - R22
+  - R26
+  failure_modes:
+  - FM-016
+  evidence: A
+  owner: unassigned
+  notes: 'H-01 confirmed in source: single CopyObject, no multipart copy.'
+- id: P-070
+  name: s3_single_put_limit
+  domain: object-store
+  description: Largest single PUT.
+  unit: GiB
+  type: integer
+  levels:
+  - value: 5
+    role: nominal
+  default: 5
+  where_set: AWS S3 documentation [A]
+  size_sensitive: true
+  size_formula: multipart mandatory above 5 GiB
+  failure_signature: legacy single-request upload returns HTTP 410 [V server/pkg/api/file.go:207]
+  observability: client error
+  tests:
+  - T-021
+  requirements:
+  - R10
+  failure_modes:
+  - FM-003
+  evidence: A
+  owner: unassigned
+  notes: ''
+- id: P-071
+  name: s3_object_versioning_lock
+  domain: object-store
+  description: Bucket versioning and object lock.
+  unit: none
+  type: enum
+  levels:
+  - value: 'off'
+    role: nominal
+  - value: versioning on
+    role: alt
+  - value: object lock compliance
+    role: forbidden
+  default: 'off'
+  where_set: backend
+  size_sensitive: true
+  size_formula: versions keep deleted large objects alive
+  failure_signature: pool does not shrink after delete
+  observability: bucket stats
+  tests:
+  - T-011
+  - T-082
+  requirements:
+  - R24
+  - R25
+  failure_modes:
+  - FM-020
+  - FM-021
+  evidence: I
+  owner: unassigned
+  notes: ''
+- id: P-072
+  name: s3_incomplete_upload_policy
+  domain: object-store
+  description: Lifecycle rule that aborts incomplete multipart uploads.
+  unit: d
+  type: integer
+  levels:
+  - value: 0
+    role: alt
+  - value: 14
+    role: nominal
+  - value: 1
+    role: forbidden
+  default: 14
+  where_set: backend lifecycle config
+  size_sensitive: true
+  size_formula: museum aborts after 14 d [V object_cleanup.go:222-228]; backend rule below 7 d kills slow
+    uploads
+  failure_signature: NoSuchUpload on Complete (#14455 pattern)
+  observability: client log, backend log
+  tests:
+  - T-007
+  - T-023
+  - T-033
+  requirements:
+  - R14
+  failure_modes:
+  - FM-005
+  - FM-011
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-073
+  name: presigned_multipart_validity
+  domain: server
+  description: Validity of multipart presigned URLs.
+  unit: d
+  type: integer
+  levels:
+  - value: 7
+    role: nominal
+  - value: 1
+    role: alt
+  default: 7
+  where_set: server/ente/upload.go:25
+  size_sensitive: true
+  size_formula: 194 GiB needs 2.755 Mbps sustained to finish in 7 d (208,306,758,144 x 8 / 604,800)
+  failure_signature: 403 on part PUT after expiry; client requests new URLs
+  observability: client log 'rejected with HTTP 403, restarting'
+  tests:
+  - T-008
+  - T-031
+  requirements:
+  - R14
+  failure_modes:
+  - FM-004
+  evidence: V
+  owner: unassigned
+  notes: H-04.
+- id: P-074
+  name: single_put_url_validity
+  domain: server
+  description: Validity of non-multipart upload URLs by content length.
+  unit: none
+  type: text
+  levels:
+  - value: 5 min below 1 KiB; 15 min below 100 KiB; 24 h otherwise
+    role: nominal
+  default: 5 min below 1 KiB; 15 min below 100 KiB; 24 h otherwise
+  where_set: server/ente/upload.go:18-39
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: thumbnail PUT fails after delay
+  observability: S3 403
+  tests:
+  - T-008
+  requirements:
+  - R14
+  failure_modes: []
+  evidence: V
+  owner: unassigned
+  notes: Applies to thumbnails, which accompany a large video.
+- id: P-075
+  name: temp_object_expiry
+  domain: server
+  description: Time until an unfinished upload is aborted.
+  unit: d
+  type: integer
+  levels:
+  - value: 14
+    role: nominal
+  default: 14
+  where_set: server/pkg/controller/object_cleanup.go:28,30,222-228
+  size_sensitive: true
+  size_formula: expiry = now + 2 x 7 d
+  failure_signature: AbortMultipartUpload then NoSuchUpload
+  observability: cleanup log
+  tests:
+  - T-007
+  requirements:
+  - R14
+  failure_modes:
+  - FM-005
+  evidence: V
+  owner: unassigned
+  notes: H-03.
+- id: P-076
+  name: delete_queue_delay
+  domain: server
+  description: Wait before objects of deleted files are removed.
+  unit: d
+  type: integer
+  levels:
+  - value: 45
+    role: nominal
+  default: 45
+  where_set: server/pkg/repo/queue.go:21
+  size_sensitive: true
+  size_formula: deleted 50 GB video holds space at least 45 d
+  failure_signature: pool full despite deletions
+  observability: queue depth
+  tests:
+  - T-011
+  requirements:
+  - R24
+  - R29
+  failure_modes:
+  - FM-021
+  evidence: V
+  owner: unassigned
+  notes: H-09.
+- id: P-077
+  name: outdated_object_delay
+  domain: server
+  description: Wait before replaced objects are removed.
+  unit: d
+  type: integer
+  levels:
+  - value: 24
+    role: nominal
+  default: 24
+  where_set: server/pkg/repo/queue.go:24
+  size_sensitive: true
+  size_formula: replaced objects stay 24 d
+  failure_signature: space not reclaimed
+  observability: queue depth
+  tests:
+  - T-011
+  requirements:
+  - R24
+  failure_modes:
+  - FM-021
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-078
+  name: trash_retention
+  domain: server
+  description: Days a trashed file stays recoverable.
+  unit: d
+  type: integer
+  levels:
+  - value: 30
+    role: nominal
+  default: 30
+  where_set: server/pkg/repo/trash.go:19,47
+  size_sensitive: true
+  size_formula: 'trash 30 d + queue 45 d = 75 d to free space; emptying the trash skips the 30 d, so the floor is 45 d (queue.go:21,26)'
+  failure_signature: owner expects immediate free space
+  observability: trash table
+  tests:
+  - T-011
+  requirements:
+  - R24
+  failure_modes:
+  - FM-021
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-079
+  name: replication_enabled
+  domain: server
+  description: Whether museum replicates objects to other buckets.
+  unit: none
+  type: boolean
+  levels:
+  - value: false
+    role: nominal
+  - value: true
+    role: alt
+  default: false
+  where_set: museum.yaml replication.enabled [V docs]
+  size_sensitive: true
+  size_formula: replication downloads each object to local disk first
+  failure_signature: disk full on museum host
+  observability: museum disk metric
+  tests:
+  - T-010
+  requirements:
+  - R27
+  failure_modes:
+  - FM-017
+  evidence: V
+  owner: unassigned
+  notes: Disabled by default on self-hosted instances.
+- id: P-080
+  name: replication_scratch_buffer
+  domain: server
+  description: Free space museum requires beyond object size before replicating.
+  unit: GiB
+  type: integer
+  levels:
+  - value: 2
+    role: nominal
+  default: 2
+  where_set: server/pkg/utils/file/file.go:40-63 (EnsureSufficientSpace); replication3.go:268
+  size_sensitive: true
+  size_formula: needs size + 2 GiB free on /
+  failure_signature: replication fails and retries
+  observability: museum log 'insufficient space on disk'
+  tests:
+  - T-010
+  requirements:
+  - R27
+  failure_modes:
+  - FM-017
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-081
+  name: replication_max_upload_parts
+  domain: server
+  description: Part cap of the replication uploader.
+  unit: count
+  type: integer
+  levels:
+  - value: 1000
+    role: nominal
+  default: 1000
+  where_set: server/pkg/controller/replication3.go:154-155
+  size_sensitive: true
+  size_formula: SDK enlarges the part size to fit 1000 parts [A]
+  failure_signature: slow or failed upload of 194 GiB object
+  observability: uploadSpeed log
+  tests:
+  - T-010
+  requirements:
+  - R27
+  failure_modes:
+  - FM-017
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-082
+  name: pending_upload_limit
+  domain: server
+  description: Upload grants allowed pending per hour.
+  unit: count
+  type: integer
+  levels:
+  - value: 1000
+    role: nominal
+  default: 1000
+  where_set: server/pkg/controller/upload_url_limits.go:17-18
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: burst of many tiny uploads gets rejected
+  observability: museum_upload_guard_rejections_total
+  tests:
+  - T-012
+  requirements:
+  - R14
+  failure_modes:
+  - FM-019
+  evidence: V
+  owner: unassigned
+  notes: Counts grants, not bytes.
+- id: P-083
+  name: internal_user_flag
+  domain: server
+  description: Account remote-store flag that unlocks the 20 GiB tier.
+  unit: none
+  type: boolean
+  levels:
+  - value: false
+    role: nominal
+  - value: true
+    role: alt
+  default: false
+  where_set: server/ente/remotestore.go:71; admin.go:410
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: also enables debug features
+  observability: admin audit
+  tests:
+  - T-040
+  - T-094
+  requirements:
+  - R10
+  - R29
+  failure_modes:
+  - FM-045
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-084
+  name: enable_mob_multipart
+  domain: server
+  description: Flag and user toggle that enable mobile multipart.
+  unit: none
+  type: boolean
+  levels:
+  - value: true
+    role: nominal
+  - value: false
+    role: forbidden
+  default: true
+  where_set: server/pkg/controller/remotestore/controller.go:107; multipart.dart:96-97
+  size_sensitive: true
+  size_formula: 'off means one part: single PUT limited to 5 GiB'
+  failure_signature: files above 5 GiB fail
+  observability: client log
+  tests:
+  - T-040
+  - T-101
+  requirements:
+  - R10
+  failure_modes:
+  - FM-003
+  evidence: V
+  owner: unassigned
+  notes: User toggle default on a real device [U].
+- id: P-085
+  name: server_api_flags
+  domain: server
+  description: ServerApiFlag bitset advertised to clients.
+  unit: none
+  type: text
+  levels:
+  - value: UploadV2, DeferredMultipartChecksums, VideoStreaming, LibrarySharing and others
+    role: nominal
+  default: UploadV2|Comments|BackupOptions|CastSessionsV2|DeferredMultipartChecksums|VideoStreaming|LibrarySharing
+  where_set: remotestore/controller.go:107-110
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: old client and new server disagree
+  observability: client log
+  tests:
+  - T-086
+  requirements:
+  - R29
+  failure_modes:
+  - FM-039
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-086
+  name: legacy_upload_gone
+  domain: server
+  description: HTTP 410 for the removed single-request upload API.
+  unit: none
+  type: text
+  levels:
+  - value: 410 Gone
+    role: nominal
+  default: 410 Gone
+  where_set: server/pkg/api/file.go:207
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: old clients cannot upload
+  observability: HTTP status
+  tests:
+  - T-086
+  requirements:
+  - R18
+  - R29
+  failure_modes:
+  - FM-039
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-087
+  name: android_min_version_gate
+  domain: server
+  description: Rejects Android clients at or below 0.5.35 outside F-Droid with HTTP 426, in the file-size handler only.
+  unit: none
+  type: text
+  levels:
+  - value: <= 0.5.35
+    role: nominal
+  default: <= 0.5.35
+  where_set: server/pkg/api/file.go:313-319,349-385
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: false rejection of a fork with a low version in the file-size call
+  observability: HTTP 426
+  tests:
+  - T-086
+  requirements:
+  - R19
+  failure_modes:
+  - FM-039
+  evidence: V
+  owner: unassigned
+  notes: 'H-33: the only gate; fork versions should stay above it. It answers 426 and guards GetSize only; the removed single-request upload answers 410 (P-086). CORRECTIONS.md C-03.'
+- id: P-088
+  name: session_token_idle_expiry
+  domain: server
+  description: Auth token invalid after this much non-use.
+  unit: d
+  type: integer
+  levels:
+  - value: 365
+    role: nominal
+  default: 365
+  where_set: server/pkg/repo/userauth.go:305-315
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: token expired
+  observability: 401 token expired
+  tests:
+  - T-071
+  requirements:
+  - R04
+  failure_modes:
+  - FM-023
+  evidence: V
+  owner: unassigned
+  notes: Not binding for a 7 d upload; relevant for rarely used devices.
+- id: P-089
+  name: museum_resources
+  domain: server
+  description: Memory, file descriptors and goroutines of museum under large transfers.
+  unit: none
+  type: text
+  levels:
+  - value: 2 GiB RAM, 1024 fds
+    role: nominal
+  default: 2 GiB RAM, 1024 fds
+  where_set: container limits
+  size_sensitive: true
+  size_formula: museum does not proxy object bytes, so memory is independent of file size [I]
+  failure_signature: OOM on listing, not on upload
+  observability: container metrics
+  tests:
+  - T-103
+  - T-087
+  requirements:
+  - R28
+  failure_modes: []
+  evidence: I
+  owner: unassigned
+  notes: Verify under soak.
+- id: P-090
+  name: postgres_config
+  domain: database
+  description: Postgres version, WAL and backup settings.
+  unit: none
+  type: text
+  levels:
+  - value: current supported major
+    role: nominal
+  default: current supported major
+  where_set: deployment
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: dump inconsistent with objects
+  observability: pg_dump logs
+  tests:
+  - T-080
+  - T-085
+  requirements:
+  - R27
+  - R29
+  failure_modes:
+  - FM-022
+  - FM-055
+  evidence: U
+  owner: unassigned
+  notes: ''
+- id: P-091
+  name: db_size_column_type
+  domain: database
+  description: Type of size columns.
+  unit: none
+  type: enum
+  levels:
+  - value: BIGINT
+    role: nominal
+  - value: INTEGER
+    role: forbidden
+  default: BIGINT
+  where_set: server/migrations/18_update_size_column.up.sql:2; 27_consolidate_files_table.up.sql:8; 89_file_data_table.up.sql:10;
+    99_alter_file_data_column_type.up.sql:2
+  size_sensitive: true
+  size_formula: INTEGER overflows at 2^31-1 = 2,147,483,647 B
+  failure_signature: insert error above 2 GiB
+  observability: Postgres error 22003
+  tests:
+  - T-005
+  requirements:
+  - R10
+  failure_modes:
+  - FM-001
+  evidence: V
+  owner: unassigned
+  notes: 'H-07: 81_embeddings_type_and_size.up.sql uses int for embeddings, unrelated to file size.'
+- id: P-092
+  name: db_object_consistency
+  domain: database
+  description: Every file row has an object and every object has a row.
+  unit: none
+  type: boolean
+  levels:
+  - value: true
+    role: nominal
+  default: true
+  where_set: operations check
+  size_sensitive: true
+  size_formula: HeadObject at commit [V docs]; no periodic check [U]
+  failure_signature: broken playback after restore
+  observability: consistency script output
+  tests:
+  - T-080
+  - T-081
+  requirements:
+  - R27
+  failure_modes:
+  - FM-022
+  evidence: U
+  owner: unassigned
+  notes: H-27.
+- id: P-093
+  name: truenas_version
+  domain: platform-truenas
+  description: TrueNAS version and app mechanism.
+  unit: none
+  type: text
+  levels:
+  - value: current stable, Custom App YAML
+    role: nominal
+  default: current stable, Custom App YAML
+  where_set: 'NAS [A: no catalog app, truenas/apps#971]'
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: app lifecycle differences
+  observability: TrueNAS UI
+  tests:
+  - T-085
+  requirements:
+  - R01
+  - R29
+  failure_modes:
+  - FM-055
+  evidence: A
+  owner: unassigned
+  notes: ''
+- id: P-094
+  name: zfs_recordsize
+  domain: platform-truenas
+  description: Dataset recordsize for object data.
+  unit: KiB
+  type: integer
+  levels:
+  - value: 1024
+    role: nominal
+  - value: 128
+    role: alt
+  - value: 16
+    role: forbidden
+  default: 1024
+  where_set: dataset property
+  size_sensitive: true
+  size_formula: large sequential 20 MiB parts favor 1 MiB records [I]
+  failure_signature: fragmentation, slow scrub
+  observability: zpool iostat
+  tests:
+  - T-082
+  requirements:
+  - R09
+  failure_modes:
+  - FM-040
+  evidence: I
+  owner: unassigned
+  notes: H-30; recommendation needs measurement.
+- id: P-095
+  name: zfs_compression
+  domain: platform-truenas
+  description: Dataset compression.
+  unit: none
+  type: enum
+  levels:
+  - value: lz4
+    role: nominal
+  - value: 'off'
+    role: alt
+  - value: zstd
+    role: alt
+  default: lz4
+  where_set: dataset property
+  size_sensitive: true
+  size_formula: ciphertext is incompressible, so compression only costs CPU [I]
+  failure_signature: wasted CPU
+  observability: compressratio 1.00
+  tests:
+  - T-082
+  requirements:
+  - R05
+  failure_modes: []
+  evidence: I
+  owner: unassigned
+  notes: ''
+- id: P-096
+  name: zfs_sync
+  domain: platform-truenas
+  description: Dataset sync policy.
+  unit: none
+  type: enum
+  levels:
+  - value: standard
+    role: nominal
+  - value: always
+    role: alt
+  - value: disabled
+    role: forbidden
+  default: standard
+  where_set: dataset property
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: data loss on power cut if disabled
+  observability: zfs get sync
+  tests:
+  - T-082
+  requirements:
+  - R27
+  failure_modes: []
+  evidence: I
+  owner: unassigned
+  notes: ''
+- id: P-097
+  name: zfs_snapshot_retention
+  domain: platform-truenas
+  description: Snapshot schedule and retention.
+  unit: d
+  type: integer
+  levels:
+  - value: 7
+    role: nominal
+  - value: 30
+    role: alt
+  - value: 90
+    role: high-edge
+  default: 30
+  where_set: TrueNAS periodic snapshot task
+  size_sensitive: true
+  size_formula: 'deleted blocks stay while any snapshot holds them: retention 30 d + queue 45 d + trash
+    30 d = 105 d'
+  failure_signature: pool capacity
+  observability: zfs list -o used,usedbysnapshots
+  tests:
+  - T-082
+  - T-011
+  requirements:
+  - R24
+  - R27
+  failure_modes:
+  - FM-020
+  evidence: I
+  owner: unassigned
+  notes: H-29.
+- id: P-098
+  name: zfs_pool_layout
+  domain: platform-truenas
+  description: Vdev layout and usable capacity.
+  unit: TB
+  type: float
+  levels:
+  - value: 20
+    role: low-edge
+  - value: 40
+    role: nominal
+  - value: 80
+    role: high-edge
+  default: 40
+  where_set: pool design
+  size_sensitive: true
+  size_formula: usable x 0.8 must exceed library x (1 + snapshot growth)
+  failure_signature: pool above 80 percent
+  observability: zpool list
+  tests:
+  - T-082
+  - T-083
+  requirements:
+  - R09
+  - R25
+  failure_modes:
+  - FM-020
+  - FM-040
+  evidence: U
+  owner: unassigned
+  notes: ''
+- id: P-099
+  name: zfs_scrub_duration
+  domain: platform-truenas
+  description: Scrub or resilver duration.
+  unit: h
+  type: float
+  levels:
+  - value: 24
+    role: nominal
+  - value: 72
+    role: high-edge
+  default: 24
+  where_set: pool
+  size_sensitive: true
+  size_formula: time = pool_used / scan_rate; 20 TB at 200 MB/s = 100,000 s = 27.8 h
+  failure_signature: performance drop during upload
+  observability: zpool status
+  tests:
+  - T-082
+  requirements:
+  - R29
+  failure_modes:
+  - FM-040
+  evidence: I
+  owner: unassigned
+  notes: H-31. Scan rate is an assumption [U].
+- id: P-100
+  name: arc_memory
+  domain: platform-truenas
+  description: RAM available to ZFS ARC.
+  unit: GiB
+  type: integer
+  levels:
+  - value: 16
+    role: nominal
+  - value: 64
+    role: alt
+  default: 16
+  where_set: NAS
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: cache thrash on 50 GB reads
+  observability: arcstat
+  tests:
+  - T-082
+  requirements:
+  - R28
+  failure_modes: []
+  evidence: U
+  owner: unassigned
+  notes: ''
+- id: P-101
+  name: native_encryption
+  domain: platform-truenas
+  description: ZFS native encryption and key handling.
+  unit: none
+  type: enum
+  levels:
+  - value: on, key in password manager
+    role: nominal
+  - value: 'off'
+    role: alt
+  default: on, key in password manager
+  where_set: dataset property
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: dataset locked after reboot
+  observability: TrueNAS alert
+  tests:
+  - T-081
+  requirements:
+  - R03
+  - R05
+  - R27
+  failure_modes:
+  - FM-023
+  evidence: I
+  owner: unassigned
+  notes: ''
+- id: P-102
+  name: dataset_quota
+  domain: platform-truenas
+  description: Quota on the object-store dataset.
+  unit: TB
+  type: float
+  levels:
+  - value: 0
+    role: alt
+  - value: 36
+    role: nominal
+  default: 36
+  where_set: dataset property
+  size_sensitive: true
+  size_formula: stops pool exhaustion by one account
+  failure_signature: ENOSPC in backend
+  observability: zfs get quota
+  tests:
+  - T-083
+  requirements:
+  - R09
+  - R28
+  failure_modes:
+  - FM-019
+  - FM-020
+  evidence: I
+  owner: unassigned
+  notes: ''
+- id: P-103
+  name: ups_power
+  domain: platform-truenas
+  description: UPS and clean shutdown.
+  unit: none
+  type: boolean
+  levels:
+  - value: true
+    role: nominal
+  - value: false
+    role: alt
+  default: true
+  where_set: NAS
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: pool damage and interrupted uploads
+  observability: UPS status
+  tests:
+  - T-032
+  requirements:
+  - R27
+  failure_modes:
+  - FM-047
+  evidence: U
+  owner: unassigned
+  notes: ''
+- id: P-104
+  name: key_hierarchy_recovery
+  domain: crypto
+  description: Master key, recovery key and password-change behavior.
+  unit: none
+  type: text
+  levels:
+  - value: password-derived key; recovery key held off-NAS
+    role: nominal
+  default: password-derived key; recovery key held off-NAS
+  where_set: Ente docs [A]
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: lost recovery key makes data unreadable
+  observability: recovery drill result
+  tests:
+  - T-071
+  - T-081
+  requirements:
+  - R04
+  - R27
+  - R33
+  failure_modes:
+  - FM-023
+  evidence: A
+  owner: unassigned
+  notes: U-11.
+- id: P-105
+  name: dedup_hash_scope
+  domain: crypto
+  description: Hash used for same-original detection.
+  unit: none
+  type: text
+  levels:
+  - value: BLAKE2b of plaintext, whole file
+    role: nominal
+  default: BLAKE2b of plaintext, whole file
+  where_set: crypto.dart:810-814; upload_data.dart:53
+  size_sensitive: true
+  size_formula: re-upload of same 50 GB file hashes again
+  failure_signature: duplicate or skipped upload
+  observability: client log
+  tests:
+  - T-047
+  - T-072
+  requirements:
+  - R16
+  failure_modes:
+  - FM-048
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-106
+  name: crypto_agility
+  domain: crypto
+  description: Algorithms, key rotation and post-quantum posture. Key wrapping has a hybrid PQ path (HPKE,
+    ML-KEM-768 + X25519, HKDF-SHA256, ChaCha20-Poly1305) for collection keys, recovery keys, file-link
+    secrets, session tokens, account-deletion and legacy-kit challenges; file content stays symmetric.
+  unit: none
+  type: text
+  levels:
+  - value: 'file content: XChaCha20-Poly1305 secretstream, 4 MiB chunks; key wrapping: classical plus
+      hybrid PQ copies'
+    role: nominal
+  default: 'file content: XChaCha20-Poly1305 secretstream, 4 MiB chunks; key wrapping: classical plus
+    hybrid PQ copies'
+  where_set: server/pkg/utils/crypto/pq.go:19-41; server/pkg/controller/collections/pq_share_test.go;
+    web/packages/base/crypto/types.ts:6; desktop/changes/post-quantum-sharing.md [V, read at the pinned
+    commit; parent-session finding re-verified]
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: no upgrade path or an unaudited PQ path
+  observability: doc review
+  tests:
+  - T-070
+  requirements:
+  - R32
+  failure_modes:
+  - FM-053
+  evidence: V
+  owner: unassigned
+  notes: 'Corrects the earlier ''no post-quantum'' statement. The PQ implementation has no known third-party
+    audit: [U]. Key rotation and device enrollment behavior not read [U]. Size effect: none, content encryption
+    is unchanged.'
+- id: P-107
+  name: clock_skew
+  domain: time
+  description: Client or server clock offset.
+  unit: min
+  type: integer
+  levels:
+  - value: 0
+    role: nominal
+  - value: 5
+    role: alt
+  - value: 15
+    role: boundary
+  - value: 60
+    role: forbidden
+  default: 0
+  where_set: device NTP
+  size_sensitive: true
+  size_formula: S3 signature tolerance about 15 min [A]
+  failure_signature: 403 RequestTimeTooSkewed
+  observability: S3 error
+  tests:
+  - T-008
+  requirements:
+  - R14
+  failure_modes:
+  - FM-043
+  evidence: A
+  owner: unassigned
+  notes: ''
+- id: P-108
+  name: certificate_expiry
+  domain: time
+  description: TLS certificate lifetime and renewal.
+  unit: d
+  type: integer
+  levels:
+  - value: 90
+    role: nominal
+  - value: 0
+    role: forbidden
+  default: 90
+  where_set: proxy ACME config
+  size_sensitive: true
+  size_formula: expiry mid-upload breaks new connections
+  failure_signature: TLS handshake failure
+  observability: cert monitor
+  tests:
+  - T-025
+  requirements:
+  - R07
+  - R29
+  failure_modes:
+  - FM-052
+  evidence: I
+  owner: unassigned
+  notes: ''
+- id: P-109
+  name: transfer_duration_budget
+  domain: time
+  description: Wall-clock the owner accepts for a 50 GB upload.
+  unit: h
+  type: float
+  levels:
+  - value: 6
+    role: nominal
+  - value: 24
+    role: high-edge
+  default: 6
+  where_set: owner decision (11-open-questions.md Q-04)
+  size_sensitive: true
+  size_formula: 50 GB at 20 Mbps = 5.56 h
+  failure_signature: owner abandons
+  observability: progress
+  tests:
+  - T-100
+  requirements:
+  - R14
+  - R33
+  failure_modes:
+  - FM-009
+  evidence: I
+  owner: unassigned
+  notes: ''
+- id: P-110
+  name: lifecycle_operation
+  domain: lifecycle
+  description: 'Lifecycle verb under test: create, read, update, delete, trash, restore, archive, migrate,
+    export, recover, destroy.'
+  unit: none
+  type: enum
+  levels:
+  - value: create
+    role: nominal
+  - value: read
+    role: nominal
+  - value: update
+    role: nominal
+  - value: delete
+    role: nominal
+  - value: trash
+    role: nominal
+  - value: restore
+    role: nominal
+  - value: archive
+    role: nominal
+  - value: migrate
+    role: nominal
+  - value: export
+    role: nominal
+  - value: recover
+    role: nominal
+  - value: destroy
+    role: nominal
+  - value: rename-in-place
+    role: forbidden
+  default: create
+  where_set: test matrix
+  size_sensitive: true
+  size_formula: each verb touches a 50 GB object differently
+  failure_signature: see per-verb FM
+  observability: per-test
+  tests:
+  - T-011
+  - T-062
+  - T-072
+  - T-081
+  - T-084
+  - T-100
+  requirements:
+  - R24
+  - R25
+  - R26
+  - R27
+  failure_modes:
+  - FM-021
+  - FM-022
+  - FM-049
+  evidence: I
+  owner: unassigned
+  notes: Create=T-100; read=T-060; update=T-053 (metadata edit keeps object); delete/trash/restore/destroy=T-011;
+    archive=T-011 (metadata only); migrate=T-084; export=T-072; recover=T-081.
+- id: P-111
+  name: export_verification
+  domain: lifecycle
+  description: Method that proves exported bytes equal the original.
+  unit: none
+  type: enum
+  levels:
+  - value: SHA-256 and BLAKE2b of original vs exported file
+    role: nominal
+  - value: size only
+    role: forbidden
+  default: SHA-256 and BLAKE2b of original vs exported file
+  where_set: rust/crates/photos-export/src/transfer.rs [V EVIDENCE.md]
+  size_sensitive: true
+  size_formula: one hash pass per file
+  failure_signature: silent corruption
+  observability: CLI log
+  tests:
+  - T-054
+  - T-072
+  requirements:
+  - R11
+  - R26
+  - R33
+  failure_modes:
+  - FM-032
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-112
+  name: storage_migration_method
+  domain: lifecycle
+  description: How data moves to new hardware.
+  unit: none
+  type: enum
+  levels:
+  - value: zfs send/receive of dataset
+    role: nominal
+  - value: rclone bucket copy
+    role: alt
+  - value: rsync of backend data dir
+    role: alt
+  default: zfs send/receive of dataset
+  where_set: ops runbook
+  size_sensitive: true
+  size_formula: rclone copies multipart objects with new ETags [A]
+  failure_signature: clients rehash or museum mismatch
+  observability: HeadObject size check
+  tests:
+  - T-084
+  requirements:
+  - R25
+  failure_modes:
+  - FM-054
+  evidence: A
+  owner: unassigned
+  notes: H-32.
+- id: P-113
+  name: crash_reporting_default
+  domain: privacy
+  description: Default state of crash reporting.
+  unit: none
+  type: boolean
+  levels:
+  - value: true
+    role: nominal
+  - value: false
+    role: alt
+  default: true
+  where_set: mobile/apps/photos/lib/core/error-reporting/super_logging.dart:528; patch 0002
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: reports go to sentry-reporter.ente.com
+  observability: packet capture
+  tests:
+  - T-090
+  - T-091
+  requirements:
+  - R07
+  failure_modes:
+  - FM-036
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-114
+  name: vendor_hosts_contacted
+  domain: privacy
+  description: Vendor hosts the client contacts on first run.
+  unit: none
+  type: text
+  levels:
+  - value: models.ente.com, ente.com, music.ente.com, rewind-assets.ente.com, static.ente.com, payments.ente.com,
+      sentry-reporter.ente.com
+    role: nominal
+  default: see threat-model.md section 5
+  where_set: EVIDENCE.md section 6
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: metadata leak; offline LAN failure
+  observability: packet capture
+  tests:
+  - T-090
+  requirements:
+  - R06
+  - R07
+  failure_modes:
+  - FM-035
+  evidence: V
+  owner: unassigned
+  notes: H-37.
+- id: P-115
+  name: update_check_endpoint
+  domain: privacy
+  description: Self-update check URL in the independent flavor.
+  unit: none
+  type: text
+  levels:
+  - value: https://ente.com/release-info/independent.json
+    role: nominal
+  default: https://ente.com/release-info/independent.json
+  where_set: mobile/apps/photos/lib/services/update_service.dart:153
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: contacts vendor; could offer vendor build
+  observability: packet capture
+  tests:
+  - T-092
+  requirements:
+  - R07
+  - R19
+  failure_modes:
+  - FM-035
+  evidence: V
+  owner: unassigned
+  notes: H-36.
+- id: P-116
+  name: map_tile_host
+  domain: privacy
+  description: Map tiles host.
+  unit: none
+  type: text
+  levels:
+  - value: OpenStreetMap [A]
+    role: nominal
+  default: OpenStreetMap [A]
+  where_set: mobile map feature
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: GPS viewport leaks
+  observability: packet capture
+  tests:
+  - T-090
+  requirements:
+  - R06
+  - R07
+  failure_modes:
+  - FM-035
+  evidence: A
+  owner: unassigned
+  notes: ''
+- id: P-117
+  name: ml_model_download
+  domain: privacy
+  description: ML model download host and on-device indexing.
+  unit: none
+  type: text
+  levels:
+  - value: models.ente.com
+    role: nominal
+  default: models.ente.com
+  where_set: mobile/apps/photos/lib/services/remote_assets_service.dart:616
+  size_sensitive: true
+  size_formula: index cost on video grows with duration [U]
+  failure_signature: offline first-run fails; battery use
+  observability: packet capture; ML logs
+  tests:
+  - T-065
+  - T-090
+  requirements:
+  - R06
+  - R07
+  failure_modes:
+  - FM-035
+  - FM-051
+  evidence: V
+  owner: unassigned
+  notes: H-45.
+- id: P-118
+  name: log_contents
+  domain: privacy
+  description: Whether client or server logs contain file names or keys.
+  unit: none
+  type: enum
+  levels:
+  - value: no plaintext names
+    role: nominal
+  - value: names present
+    role: forbidden
+  default: no plaintext names
+  where_set: log review
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: metadata leak in shared logs
+  observability: log grep
+  tests:
+  - T-090
+  requirements:
+  - R05
+  failure_modes: []
+  evidence: U
+  owner: unassigned
+  notes: Server logs show object keys of the form userID/uuid [V file.go:1175].
+- id: P-119
+  name: admin_api_exposure
+  domain: security
+  description: Reachability of the admin API.
+  unit: none
+  type: enum
+  levels:
+  - value: LAN only with admin token
+    role: nominal
+  - value: VPN
+    role: alt
+  - value: public
+    role: forbidden
+  default: LAN only with admin token
+  where_set: server/cmd/museum/main.go:1074
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: attacker flips internalUser or quota
+  observability: reverse-proxy access log
+  tests:
+  - T-094
+  requirements:
+  - R08
+  - R22
+  failure_modes:
+  - FM-045
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-120
+  name: share_link_policy
+  domain: security
+  description: Public link behavior for large files.
+  unit: none
+  type: text
+  levels:
+  - value: password-protected link, expiry set
+    role: nominal
+  default: password-protected link, expiry set
+  where_set: server/pkg/middleware/collection_link.go
+  size_sensitive: true
+  size_formula: link download of 50 GB consumes bandwidth
+  failure_signature: bandwidth abuse
+  observability: access log
+  tests:
+  - T-064
+  - T-093
+  - T-094
+  requirements:
+  - R22
+  failure_modes:
+  - FM-044
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-121
+  name: per_account_abuse_cap
+  domain: security
+  description: Bytes one family account may add per day.
+  unit: GB
+  type: integer
+  levels:
+  - value: 0
+    role: alt
+  - value: 500
+    role: nominal
+  default: 0
+  where_set: no such control in museum [U]
+  size_sensitive: true
+  size_formula: 'one 194 GiB upload is 2.08 percent of a 10 TB library: 208,306,758,144 / 10e12'
+  failure_signature: pool exhaustion
+  observability: usage metric
+  tests:
+  - T-094
+  - T-083
+  requirements:
+  - R22
+  - R28
+  failure_modes:
+  - FM-019
+  evidence: U
+  owner: unassigned
+  notes: H-10; use member storage limit.
+- id: P-122
+  name: fork_strategy
+  domain: supply-chain
+  description: How the fork tracks upstream.
+  unit: none
+  type: enum
+  levels:
+  - value: rebase patch series on upstream tags
+    role: nominal
+  - value: long-lived divergent branch
+    role: forbidden
+  - value: upstream feature flag
+    role: alt
+  default: rebase patch series on upstream tags
+  where_set: governance
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: merge conflicts; missed security fixes
+  observability: upstream diff size
+  tests:
+  - T-096
+  - T-086
+  requirements:
+  - R29
+  failure_modes:
+  - FM-039
+  evidence: I
+  owner: unassigned
+  notes: ''
+- id: P-123
+  name: build_reproducibility
+  domain: supply-chain
+  description: Reproducibility of the fork build.
+  unit: none
+  type: enum
+  levels:
+  - value: pinned toolchain in container
+    role: nominal
+  - value: developer laptop
+    role: forbidden
+  default: pinned toolchain in container
+  where_set: CI
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: unverifiable binaries
+  observability: rebuild hash
+  tests:
+  - T-096
+  requirements:
+  - R19
+  - R29
+  failure_modes:
+  - FM-034
+  evidence: U
+  owner: unassigned
+  notes: Flutter 3.47.8 and Rust per EVIDENCE.md section 7 [V].
+- id: P-124
+  name: dependency_pinning
+  domain: supply-chain
+  description: Lockfiles and SBOM.
+  unit: none
+  type: enum
+  levels:
+  - value: lockfile + SBOM per release
+    role: nominal
+  default: lockfile + SBOM per release
+  where_set: CI
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: supply chain drift
+  observability: SBOM diff
+  tests:
+  - T-096
+  requirements:
+  - R29
+  failure_modes:
+  - FM-039
+  evidence: U
+  owner: unassigned
+  notes: ''
+- id: P-125
+  name: slsa_level
+  domain: supply-chain
+  description: Target SLSA build level of the fork.
+  unit: none
+  type: enum
+  levels:
+  - value: L1
+    role: alt
+  - value: L2
+    role: nominal
+  - value: L3
+    role: high-edge
+  default: L2
+  where_set: governance
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: unsigned artifacts
+  observability: provenance attestation
+  tests:
+  - T-096
+  requirements:
+  - R19
+  - R29
+  failure_modes:
+  - FM-034
+  evidence: I
+  owner: unassigned
+  notes: Target L2 for a household project.
+- id: P-126
+  name: ios_distribution_path
+  domain: distribution
+  description: How the household installs the iOS build.
+  unit: none
+  type: enum
+  levels:
+  - value: paid Developer Program, ad hoc or TestFlight
+    role: nominal
+  - value: free account sideload
+    role: alt
+  - value: alternative marketplace
+    role: alt
+  default: paid Developer Program, ad hoc or TestFlight
+  where_set: Apple terms [A]
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: app stops launching
+  observability: profile expiry date
+  tests:
+  - T-050
+  requirements:
+  - R18
+  - R29
+  failure_modes:
+  - FM-033
+  evidence: A
+  owner: unassigned
+  notes: H-34, H-40.
+- id: P-127
+  name: ios_profile_validity
+  domain: distribution
+  description: Validity of the provisioning profile.
+  unit: d
+  type: integer
+  levels:
+  - value: 7
+    role: low-edge
+  - value: 90
+    role: alt
+  - value: 365
+    role: nominal
+  default: 365
+  where_set: Apple terms [A]
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: app expires mid-import
+  observability: profile expiry
+  tests:
+  - T-050
+  requirements:
+  - R18
+  failure_modes:
+  - FM-033
+  evidence: A
+  owner: unassigned
+  notes: 'Free account: 7 d [A per EVIDENCE.md section 11].'
+- id: P-128
+  name: ios_app_identity
+  domain: distribution
+  description: Bundle ID, App Groups and entitlements of the fork.
+  unit: none
+  type: text
+  levels:
+  - value: own bundle ID and App Groups
+    role: nominal
+  - value: io.ente.frame
+    role: forbidden
+  default: own bundle ID and App Groups
+  where_set: ios/Runner entitlements [V EVIDENCE.md section 7]
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: signing failure
+  observability: Xcode build log
+  tests:
+  - T-050
+  requirements:
+  - R18
+  failure_modes:
+  - FM-033
+  - FM-038
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-129
+  name: android_distribution_channel
+  domain: distribution
+  description: Self-hosted F-Droid repo, Obtainium or Accrescent.
+  unit: none
+  type: enum
+  levels:
+  - value: self-hosted F-Droid repo
+    role: nominal
+  - value: Obtainium
+    role: alt
+  - value: Accrescent
+    role: alt
+  - value: Play Store
+    role: forbidden
+  default: self-hosted F-Droid repo
+  where_set: governance
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: unverified update
+  observability: signature check
+  tests:
+  - T-051
+  requirements:
+  - R19
+  failure_modes:
+  - FM-034
+  evidence: A
+  owner: unassigned
+  notes: H-35.
+- id: P-130
+  name: android_signing_key_custody
+  domain: distribution
+  description: Where the APK signing key lives.
+  unit: none
+  type: enum
+  levels:
+  - value: offline hardware key
+    role: nominal
+  - value: CI secret
+    role: alt
+  default: offline hardware key
+  where_set: governance
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: key loss blocks updates
+  observability: key escrow drill
+  tests:
+  - T-051
+  - T-096
+  requirements:
+  - R19
+  failure_modes:
+  - FM-034
+  evidence: I
+  owner: unassigned
+  notes: ''
+- id: P-131
+  name: desktop_package_channel
+  domain: distribution
+  description: Desktop installers for macOS and Linux.
+  unit: none
+  type: enum
+  levels:
+  - value: signed AppImage / notarized dmg
+    role: nominal
+  default: signed AppImage / notarized dmg
+  where_set: governance
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: Gatekeeper block
+  observability: install test
+  tests:
+  - T-052
+  requirements:
+  - R20
+  failure_modes: []
+  evidence: U
+  owner: unassigned
+  notes: ''
+- id: P-132
+  name: agpl_section13
+  domain: legal
+  description: AGPL network-use source offer for the modified museum.
+  unit: none
+  type: enum
+  levels:
+  - value: source link in server response or docs
+    role: nominal
+  - value: none
+    role: forbidden
+  default: source link in server response or docs
+  where_set: AGPL-3.0 section 13 [A]
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: licence breach
+  observability: source-offer check
+  tests:
+  - T-095
+  requirements:
+  - R02
+  failure_modes:
+  - FM-037
+  evidence: A
+  owner: unassigned
+  notes: H-38.
+- id: P-133
+  name: trademark_use
+  domain: legal
+  description: Name, logo and bundle ID of the fork.
+  unit: none
+  type: enum
+  levels:
+  - value: renamed, no Ente marks
+    role: nominal
+  - value: Ente name and logo
+    role: forbidden
+  default: renamed, no Ente marks
+  where_set: H-39
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: implied endorsement
+  observability: string audit
+  tests:
+  - T-095
+  requirements:
+  - R02
+  failure_modes:
+  - FM-038
+  evidence: A
+  owner: unassigned
+  notes: ''
+- id: P-134
+  name: apple_developer_terms
+  domain: legal
+  description: Apple Developer Program rules for private distribution.
+  unit: none
+  type: text
+  levels:
+  - value: household ad hoc devices within limit
+    role: nominal
+  default: household ad hoc devices within limit
+  where_set: Apple terms [A]
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: device cap or revoked profile
+  observability: developer portal
+  tests:
+  - T-050
+  requirements:
+  - R18
+  failure_modes:
+  - FM-033
+  evidence: A
+  owner: unassigned
+  notes: H-40.
+- id: P-135
+  name: store_policy
+  domain: legal
+  description: Google Play and F-Droid policies.
+  unit: none
+  type: text
+  levels:
+  - value: not distributed there
+    role: nominal
+  default: not distributed there
+  where_set: governance
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: n/a
+  observability: n/a
+  tests: []
+  requirements:
+  - R19
+  failure_modes: []
+  evidence: A
+  owner: unassigned
+  notes: Not applicable while self-distributed; see 13-completeness-audit.md.
+- id: P-136
+  name: export_controls
+  domain: legal
+  description: Cryptography export classification.
+  unit: none
+  type: text
+  levels:
+  - value: publicly available open-source
+    role: nominal
+  default: publicly available open-source
+  where_set: regulation [U]
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: none for household use
+  observability: n/a
+  tests: []
+  requirements:
+  - R02
+  failure_modes: []
+  evidence: U
+  owner: unassigned
+  notes: Owner to confirm; low risk.
+- id: P-137
+  name: monitoring_slis
+  domain: operations
+  description: Metrics exposed for dashboards.
+  unit: none
+  type: text
+  levels:
+  - value: upload success ratio, last-success age per device, pool use, S3 error rate
+    role: nominal
+  default: upload success ratio, last-success age per device, pool use, S3 error rate
+  where_set: museum Prometheus metrics (museum_upload_grants_total, replication metrics) [V]
+  size_sensitive: true
+  size_formula: alerts need per-device last-sync age; no such museum metric [U]
+  failure_signature: silent stall
+  observability: alert firing
+  tests:
+  - T-087
+  requirements:
+  - R28
+  failure_modes:
+  - FM-009
+  - FM-040
+  evidence: I
+  owner: unassigned
+  notes: ''
+- id: P-138
+  name: capacity_formula
+  domain: operations
+  description: Pool capacity planning formula.
+  unit: none
+  type: text
+  levels:
+  - value: usable = raw x (1 - parity) x 0.8
+    role: nominal
+  default: usable = raw x (1 - parity) x 0.8
+  where_set: runbook
+  size_sensitive: true
+  size_formula: need = library x (1 + snapshot growth) + 2 x largest file headroom
+  failure_signature: pool full
+  observability: capacity alert
+  tests:
+  - T-083
+  requirements:
+  - R09
+  - R28
+  failure_modes:
+  - FM-020
+  evidence: I
+  owner: unassigned
+  notes: ''
+- id: P-139
+  name: upgrade_cadence
+  domain: operations
+  description: How often museum and clients update.
+  unit: d
+  type: integer
+  levels:
+  - value: 30
+    role: nominal
+  - value: 180
+    role: forbidden
+  default: 30
+  where_set: runbook
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: unpatched CVE
+  observability: version report
+  tests:
+  - T-085
+  - T-086
+  requirements:
+  - R29
+  failure_modes:
+  - FM-039
+  - FM-055
+  evidence: I
+  owner: unassigned
+  notes: ''
+- id: P-140
+  name: bus_factor
+  domain: operations
+  description: People able to operate the system.
+  unit: count
+  type: integer
+  levels:
+  - value: 1
+    role: low-edge
+  - value: 2
+    role: nominal
+  default: 2
+  where_set: owner
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: single person outage
+  observability: runbook rehearsal
+  tests:
+  - T-081
+  requirements:
+  - R29
+  failure_modes:
+  - FM-023
+  evidence: U
+  owner: unassigned
+  notes: ''
+- id: P-141
+  name: family_behavior
+  domain: human
+  description: Whether users swipe the app away, change settings or delete originals.
+  unit: none
+  type: enum
+  levels:
+  - value: keeps app open on charger
+    role: nominal
+  - value: swipes app away
+    role: alt
+  - value: frees space after upload
+    role: alt
+  default: keeps app open on charger
+  where_set: observed
+  size_sensitive: true
+  size_formula: swipe-away stops uploads [V FAQ]
+  failure_signature: stalled backup
+  observability: last-sync age
+  tests:
+  - T-043
+  - T-044
+  requirements:
+  - R14
+  - R24
+  failure_modes:
+  - FM-009
+  - FM-049
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-142
+  name: operator_error
+  domain: human
+  description: Misconfiguration by the operator.
+  unit: none
+  type: enum
+  levels:
+  - value: wrong S3 endpoint
+    role: alt
+  - value: wrong CORS
+    role: alt
+  - value: pool quota omitted
+    role: alt
+  default: wrong S3 endpoint
+  where_set: runbook
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: see FM-014
+  observability: runbook checks
+  tests:
+  - T-020
+  - T-024
+  requirements:
+  - R29
+  failure_modes:
+  - FM-014
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-143
+  name: budget_time
+  domain: human
+  description: Funding and calendar for the effort.
+  unit: none
+  type: text
+  levels:
+  - value: owner decision
+    role: nominal
+  default: owner decision
+  where_set: 11-open-questions.md Q-05
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: stalled project
+  observability: milestone tracker
+  tests: []
+  requirements:
+  - R29
+  failure_modes: []
+  evidence: U
+  owner: unassigned
+  notes: ''
+- id: P-144
+  name: maintainer_policy
+  domain: upstream
+  description: Ente policy on behavior changes.
+  unit: none
+  type: text
+  levels:
+  - value: discussion first; large product PRs not merged [V CONTRIBUTING.md]
+    role: nominal
+  default: discussion first; large product PRs not merged
+  where_set: CONTRIBUTING.md [V]
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: proposal rejected
+  observability: discussion outcome
+  tests:
+  - T-096
+  requirements:
+  - R10
+  failure_modes:
+  - FM-039
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-145
+  name: feature_flag_design
+  domain: upstream
+  description: How a raised cap is exposed (server config key versus flag).
+  unit: none
+  type: enum
+  levels:
+  - value: server config max_file_size
+    role: nominal
+  - value: account flag
+    role: alt
+  - value: hard-coded constant
+    role: forbidden
+  default: server config max_file_size
+  where_set: ADR-0002
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: clients cannot learn the cap
+  observability: API response
+  tests:
+  - T-004
+  requirements:
+  - R10
+  failure_modes:
+  - FM-002
+  evidence: I
+  owner: unassigned
+  notes: Clients hold their own constants; a server-advertised cap removes the three-gate mismatch.
+- id: P-146
+  name: merge_conflict_surface
+  domain: upstream
+  description: Files the patch touches.
+  unit: count
+  type: integer
+  levels:
+  - value: 3
+    role: nominal
+  - value: 30
+    role: high-edge
+  default: 3
+  where_set: patches/0001 touches file_uploader.dart, file.go, upload-service.ts [V]
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: rebase conflicts
+  observability: git diff stat
+  tests:
+  - T-096
+  requirements:
+  - R29
+  failure_modes:
+  - FM-039
+  evidence: V
+  owner: unassigned
+  notes: ''
+- id: P-147
+  name: release_cadence
+  domain: upstream
+  description: Upstream release frequency.
+  unit: d
+  type: integer
+  levels:
+  - value: 14
+    role: nominal
+  default: 14
+  where_set: GitHub releases [U]
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: fork lags
+  observability: release feed
+  tests:
+  - T-086
+  requirements:
+  - R29
+  failure_modes:
+  - FM-039
+  evidence: U
+  owner: unassigned
+  notes: ''
+- id: P-148
+  name: inventory_reconciliation
+  domain: operations
+  description: Comparison of the source asset inventory with stored originals before iCloud is retired.
+  unit: none
+  type: enum
+  levels:
+  - value: PhotoKit list vs museum list with reasons
+    role: nominal
+  - value: trust client progress bar
+    role: forbidden
+  default: PhotoKit list vs museum list with reasons
+  where_set: client upload status; no server-side inventory found [U]
+  size_sensitive: true
+  size_formula: one row per asset; 12 TB library is about 1e5 to 1e6 rows
+  failure_signature: silent gap before iCloud retirement
+  observability: reconciliation report
+  tests:
+  - T-104
+  requirements:
+  - R15
+  - R16
+  failure_modes:
+  - FM-056
+  evidence: U
+  owner: unassigned
+  notes: Added for R15.
+- id: P-149
+  name: metadata_preservation
+  domain: media
+  description: Embedded and Apple-only metadata kept through upload and export.
+  unit: none
+  type: enum
+  levels:
+  - value: capture time, zone, GPS, orientation, camera, filename, caption
+    role: nominal
+  - value: Apple Photos-only data (albums, favorites)
+    role: alt
+  default: capture time, zone, GPS, orientation, camera, filename, caption
+  where_set: mobile/apps/photos/lib/module/upload/upload_data.dart:100-153 (metadata extraction)
+  size_sensitive: true
+  size_formula: extraction reads container headers; cost for 50 GB MOV with trailing moov atom [U]
+  failure_signature: wrong date or missing GPS
+  observability: metadata diff
+  tests:
+  - T-105
+  requirements:
+  - R17
+  - R31
+  failure_modes:
+  - FM-057
+  evidence: I
+  owner: unassigned
+  notes: Added for R17.
+- id: P-150
+  name: device_attribution_record
+  domain: operations
+  description: Per-upload device identity kept by the server or client.
+  unit: none
+  type: enum
+  levels:
+  - value: client package per grant only
+    role: nominal
+  - value: device ID per file
+    role: alt
+  default: client package per grant only
+  where_set: server/pkg/controller/file.go:400,451,1157 (Client field on temp objects)
+  size_sensitive: false
+  size_formula: ''
+  failure_signature: cannot tell which phone uploaded an item
+  observability: DB query
+  tests:
+  - T-106
+  requirements:
+  - R23
+  failure_modes:
+  - FM-058
+  evidence: V
+  owner: unassigned
+  notes: Added for R23; H-44.

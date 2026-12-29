@@ -1,0 +1,18 @@
+# Originals come from iCloud.com through icloudpd, one date window per pass. The puller never passes a delete option or
+# a password. Sign in to icloudpd once from Terminal first (RUNBOOK, "Variant"), and set ICLOUD_USERNAME under
+# macos.env for the LaunchAgent. lofbridge expands a leading ~ in every command argument, because no shell runs them.
+# The puller starts only when the incoming folder holds nothing new or in progress and free space there is above
+# disk.reserve_bytes; when it fails or has nothing to pull (exit 10), the pass still works through the local files.
+# Keep the window small: one window of every photo and video of those days must fit beside the reserve.
+source:
+  type: folder
+  root: ~/lofbridge-incoming
+  settle_seconds: 300
+  release: discard                    # delete the downloaded copy once Ente confirmed every clip; iCloud keeps the original
+  prepare_cmd: [python3, -m, lofbridge.recipes.icloudpd_pull, --directory, '{root}', --cookie-dir, ~/.pyicloud,
+                --state-file, ~/.lofbridge/icloudpd-window.json, --start, '2020-01-01', --window-days, '7']
+  prepare_timeout_s: 21600            # above the recipe's own --max-seconds (18000), which stops icloudpd itself
+sink:
+  type: folder
+  dest: ~/Ente-watch
+  confirm_cmd: [python3, -m, lofbridge.confirm_ente, --album, Ente-watch, --name, '{name}', --hash, '{blake2b}', --size, '{stored_size}']

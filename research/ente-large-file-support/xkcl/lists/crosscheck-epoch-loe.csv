@@ -1,0 +1,13 @@
+line,E0,E1,E2,E3,E4,E5
+L1 Server and object store,WP-01 WP-02 WP-03,WP-04 WP-05,WP-06 WP-08,,,WP-07
+L2 iOS client,WP-10 WP-11,WP-12,WP-13 WP-14,WP-15,WP-16,
+L3 Android and GrapheneOS client,WP-20,WP-21,WP-22,WP-23,,
+"L4 Desktop, web and CLI",WP-30,WP-31 WP-32,WP-33,WP-34,,
+"L5 Playback, download and export",WP-40,,,WP-41* WP-42 WP-43 WP-44,,
+"L6 Privacy, telemetry and crypto statement",WP-50,WP-51,WP-52 WP-84,,WP-53,
+L7 Verification and validation,WP-60 WP-61 WP-67,WP-62,WP-63 WP-64 WP-68,,WP-65 WP-66,
+"L8 Build, release and supply chain",WP-70,WP-71,WP-72,,WP-73,
+"L9 Legal, licensing and governance",WP-80 WP-81,WP-82 WP-83,,,,
+"L10 Operations, recovery and capacity",,,WP-90 WP-91,,WP-92 WP-93 WP-94,
+L11 Upstream and community,WP-100,WP-101,,,WP-103,WP-102 WP-104
+L12 Contingency and competitor watch,WP-110† WP-111,,WP-112,,,WP-113

@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lofbridge"
+version = "0.1.0"
+description = "Move very large iCloud videos into Ente: split under the per-file cap with overlap, upload, confirm, free space."
+requires-python = ">=3.11"
+dependencies = ["PyYAML>=6"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+macos = ["osxphotos>=0.68"]
+
+[project.scripts]
+lofbridge = "lofbridge.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Work-package oracles are red until their package is built; run one with `pytest tests/wp/test_<name>.py`.
+norecursedirs = ["wp", ".*", "build", "dist", "*.egg", "__pycache__"]
+addopts = "-ra -q"
+markers = [
+  "ffmpeg: needs ffmpeg and ffprobe on PATH",
+  "macos: needs a Mac; skipped elsewhere",
+  "slow: takes more than 10 seconds",
+]

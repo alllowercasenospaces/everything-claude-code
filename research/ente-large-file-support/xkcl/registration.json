@@ -1,0 +1,236 @@
+{
+  "generated_from": "research/ente-large-file-support/manifest/lof.manifest.json",
+  "as_of": "2026-12-11",
+  "mapping_status": "UNCONFIRMED. The XKCL database schema is not visible from the build session. List names and columns below are proposals. Confirm them against the LISTS inventory and xkcl_cms.page_blocks before loading.",
+  "page": {
+    "slug": "ente-large-file-support",
+    "title": "Ente large-file support",
+    "section": "DEVELOPER",
+    "archetype": "subject",
+    "cross_links": [
+      "FAMILY",
+      "STRATEGY",
+      "SECURITY",
+      "LEGAL",
+      "LISTS"
+    ],
+    "blocks": [
+      {
+        "id": "gate-status",
+        "kind": "widget",
+        "region": "main",
+        "importance": 95,
+        "primary": true,
+        "group": "status",
+        "r0": "Current gate, next work packages, days to G4.",
+        "r1": "Gate lights G0-G4 with the blocking work package for each."
+      },
+      {
+        "id": "problem",
+        "kind": "narrative",
+        "region": "main",
+        "importance": 80,
+        "primary": false,
+        "group": "status",
+        "r0": "Stock Ente rejects files of 10 GiB or more.",
+        "r1": "Cap, ceiling and what the cap blocks, in three sentences."
+      },
+      {
+        "id": "crosscheck-epoch-loe",
+        "kind": "list",
+        "region": "main",
+        "importance": 85,
+        "primary": false,
+        "group": "plan",
+        "r0": "6 epochs by 12 lines of effort; counts only.",
+        "r1": "The matrix with package IDs per cell."
+      },
+      {
+        "id": "crosscheck-req-gate",
+        "kind": "list",
+        "region": "main",
+        "importance": 80,
+        "primary": false,
+        "group": "plan",
+        "r0": "Requirements verified: n of 33.",
+        "r1": "Requirement by gate matrix."
+      },
+      {
+        "id": "gates",
+        "kind": "list",
+        "region": "main",
+        "importance": 75,
+        "primary": false,
+        "group": "plan",
+        "r0": "Five gates with pass state.",
+        "r1": "Gate criteria with thresholds."
+      },
+      {
+        "id": "risks",
+        "kind": "list",
+        "region": "main",
+        "importance": 70,
+        "primary": false,
+        "group": "risk",
+        "r0": "Top three risks by score.",
+        "r1": "Risk register sorted by score."
+      },
+      {
+        "id": "options",
+        "kind": "list",
+        "region": "main",
+        "importance": 60,
+        "primary": false,
+        "group": "decision",
+        "r0": "Recommended option and runner-up.",
+        "r1": "Six options with weighted scores."
+      },
+      {
+        "id": "open-questions",
+        "kind": "list",
+        "region": "right",
+        "importance": 65,
+        "primary": false,
+        "group": "decision",
+        "r0": "Count of open owner questions.",
+        "r1": "Questions with defaults and deadlines."
+      },
+      {
+        "id": "owner-hands",
+        "kind": "widget",
+        "region": "right",
+        "importance": 55,
+        "primary": false,
+        "group": "status",
+        "r0": "Owner-hands packages ready now.",
+        "r1": "Ready packages that need a device or an account."
+      },
+      {
+        "id": "repos",
+        "kind": "list",
+        "region": "right",
+        "importance": 40,
+        "primary": false,
+        "group": "reference",
+        "r0": "Ten repositories tracked.",
+        "r1": "Repository list with role and license."
+      },
+      {
+        "id": "competitors",
+        "kind": "list",
+        "region": "right",
+        "importance": 40,
+        "primary": false,
+        "group": "reference",
+        "r0": "One subject, eleven alternatives reviewed.",
+        "r1": "Competitor verdicts with evidence labels."
+      }
+    ]
+  },
+  "doctrine_checks": {
+    "exactly_one_primary": true,
+    "every_block_has_r0_and_r1": true
+  },
+  "lists": [
+    {
+      "list": "REPO",
+      "file": "repos.csv",
+      "rows": 16,
+      "note": "Ente upstream, planned fork and tracked competitor repositories. Unverified URLs are flagged."
+    },
+    {
+      "list": "COMPETITORS",
+      "file": "competitors.csv",
+      "rows": 12,
+      "note": "Verdicts with evidence labels; re-check monthly (WP-113)."
+    },
+    {
+      "list": "REQUIREMENTS",
+      "file": "requirements.csv",
+      "rows": 33,
+      "note": "The 33 selection criteria with impact and stock verdict."
+    },
+    {
+      "list": "REQUIREMENTS-DERIVED",
+      "file": "requirements-derived.csv",
+      "rows": 8,
+      "note": "R10 decomposed into 8 verifiable statements."
+    },
+    {
+      "list": "STRATEGY: EPOCHS",
+      "file": "epochs.csv",
+      "rows": 6,
+      "note": "Epochs with gate and day range."
+    },
+    {
+      "list": "STRATEGY: LINES OF EFFORT",
+      "file": "lines-of-effort.csv",
+      "rows": 12,
+      "note": "Twelve lines with role and scope."
+    },
+    {
+      "list": "STRATEGY: WORK PACKAGES",
+      "file": "work-packages.csv",
+      "rows": 65,
+      "note": "Packages with dependencies and schedule."
+    },
+    {
+      "list": "STRATEGY: GATES",
+      "file": "gates.csv",
+      "rows": 36,
+      "note": "One row per gate criterion."
+    },
+    {
+      "list": "STRATEGY: OPTIONS",
+      "file": "options.csv",
+      "rows": 6,
+      "note": "Six options with weighted scores."
+    },
+    {
+      "list": "RISKS",
+      "file": "risks.csv",
+      "rows": 33,
+      "note": "Likelihood, impact, detectability, mitigation, gate."
+    },
+    {
+      "list": "DECISIONS",
+      "file": "decisions.csv",
+      "rows": 10,
+      "note": "Decision records with decide-by gate."
+    },
+    {
+      "list": "OPEN QUESTIONS",
+      "file": "open-questions.csv",
+      "rows": 19,
+      "note": "Owner decisions with defaults."
+    },
+    {
+      "list": "CROSS-CHECK: EPOCH x LINE",
+      "file": "crosscheck-epoch-loe.csv",
+      "rows": 12,
+      "note": "Synchronization matrix."
+    },
+    {
+      "list": "CROSS-CHECK: REQUIREMENT x GATE",
+      "file": "crosscheck-req-gate.csv",
+      "rows": 33,
+      "note": "Traceability matrix."
+    }
+  ],
+  "files": [
+    "requirements.csv",
+    "requirements-derived.csv",
+    "epochs.csv",
+    "lines-of-effort.csv",
+    "work-packages.csv",
+    "gates.csv",
+    "risks.csv",
+    "options.csv",
+    "decisions.csv",
+    "open-questions.csv",
+    "repos.csv",
+    "competitors.csv",
+    "crosscheck-epoch-loe.csv",
+    "crosscheck-req-gate.csv"
+  ]
+}

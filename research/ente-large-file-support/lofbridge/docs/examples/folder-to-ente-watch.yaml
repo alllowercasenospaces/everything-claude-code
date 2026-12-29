@@ -1,0 +1,24 @@
+# Originals already sit in a folder (an export, or a folder your downloader fills). Clips go to a folder that the
+# Ente desktop app watches, and the Ente command-line tool confirms each upload.
+policy:                      # stock desktop app: it reads a whole upload into memory, so keep clips small
+  passthrough_below_bytes: 3.5GB
+  halves_up_to_bytes: 7GB
+  chunk_target_bytes: 3.4GB
+  clip_max_bytes: 3.6GB
+paths:
+  state_dir: ~/.lofbridge
+disk:
+  reserve_bytes: 30GB
+source:
+  type: folder
+  root: ~/Pictures/to-ente
+  settle_seconds: 120
+  release: move                       # originals move here after confirmation; they are never deleted
+  done_dir: ~/Pictures/already-in-ente
+sink:
+  type: folder
+  dest: ~/Ente-watch                  # add this folder under Settings, Watch folders in the Ente desktop app
+  confirm_cmd: [python3, -m, lofbridge.confirm_ente, --album, Ente-watch, --name, '{name}', --hash, '{blake2b}', --size, '{stored_size}']
+confirm:
+  required: true
+  timeout_s: 7200

@@ -1,0 +1,13 @@
+id,name,verdict,why,ev
+CP-01,Ente Photos,Subject,"E2EE, self-hostable, open clients; blocked by the 10 GiB cap.",V
+CP-02,Immich,Ruled out,Maintainers call E2EE incompatible; mobile upload is one multipart POST; failures at 27 GB reported.,A
+CP-03,Stingle Photos with c2FmZQ,"Plausible fallback, unproven",iOS custom server and E2EE; single PutObject S3 path; resume undocumented; no audit.,A
+CP-04,Peergos,Ruled out,iOS repository is empty.,A
+CP-05,Seafile,Ruled out,Server sees names and sizes; iOS uploads over 2 GB stall.,A
+CP-06,Nextcloud with E2EE,Ruled out,Android auto-upload into E2EE folders unsupported.,A
+CP-07,Filen and Internxt,Ruled out,No self-hosting.,A
+CP-08,Cryptomator,Ruled out,No camera backup or gallery.,A
+CP-09,Syncthing (untrusted devices),Ruled out,Partial encryption; no gallery.,A
+CP-10,Lomorage,Ruled out,No end-to-end encryption.,A
+CP-11,Mylio,Ruled out,Closed source.,A
+CP-12,PhotoSync with rclone crypt,Partial,Ingest only; no gallery.,A

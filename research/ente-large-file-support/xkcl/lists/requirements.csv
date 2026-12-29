@@ -1,0 +1,34 @@
+id,group,name,prio,impact,lead,base,note
+R01,"Privacy, hosting and control",Hosting,hard,guard,L1,unknown,Museum and an S3 backend must run on TrueNAS with no vendor dependency.
+R02,"Privacy, hosting and control",Open source,hard,guard,L9,meets,AGPL server and clients; the fork must keep source available.
+R03,"Privacy, hosting and control",Zero-knowledge storage,hard,guard,L7,meets,Large objects must remain ciphertext on the server.
+R04,"Privacy, hosting and control",Key custody,hard,guard,L10,unknown,Recovery key must restore access to large files on a fresh install.
+R05,"Privacy, hosting and control",Encryption coverage,hard,guard,L6,unknown,"Document what the server sees, including sizes."
+R06,"Privacy, hosting and control",Private processing,hard,guard,L6,partial,ML models download from a vendor host; mirror them locally.
+R07,"Privacy, hosting and control",Offline operation,hard,guard,L6,partial,Crash reporting defaults on; vendor hosts are contacted.
+R08,"Privacy, hosting and control",Remote access,hard,guard,L1,unknown,VPN is infrastructure; the S3 endpoint must stay reachable at one address.
+R09,"Scale, originals and migration",Library scale,hard,guard,L10,unknown,12 TB growing to 20 TB; no application ceiling.
+R10,"Scale, originals and migration",Individual file size,hard,direct,L1,gap,The reason this effort exists: 10 GiB cap.
+R11,"Scale, originals and migration",Original fidelity,hard,direct,L5,unknown,"Bytes, HDR metadata and audio tracks must survive; derivatives stay separate."
+R12,"Scale, originals and migration",Apple media types,hard,direct,L5,unknown,"Live Photo, ProRAW, ProRes, slow motion and time-lapse at large sizes."
+R13,"Scale, originals and migration",iCloud ingest,hard,direct,L2,unknown,"Optimized-Storage originals must download, upload and free space in turn."
+R14,"Scale, originals and migration",Unattended transfer,hard,direct,L2,partial,Mid-file resume exists; iOS needs foreground time.
+R15,"Scale, originals and migration",Completeness,hard,baseline,L7,unknown,Audit stock reporting and reconciliation; not fixed by this effort.
+R16,"Scale, originals and migration",Deduplication,hard,baseline,L7,unknown,Audit stock behavior across devices and imports.
+R17,"Scale, originals and migration",Metadata,hard,baseline,L7,unknown,Audit what survives import and export.
+R18,"Clients, gallery and family access",iOS and iPadOS,hard,direct,L2,partial,Backup and iCloud-only access exist; custom build and background limits remain.
+R19,"Clients, gallery and family access",GrapheneOS,hard,guard,L3,unknown,Build without Google services; verifiable update channel.
+R20,"Clients, gallery and family access",macOS and Linux,hard,guard,L4,unknown,Desktop app and CLI must handle bulk import and export of large files.
+R21,"Clients, gallery and family access",Gallery,hard,direct,L5,unknown,Large videos must appear and play in the normal timeline.
+R22,"Clients, gallery and family access",Family access,hard,guard,L7,unknown,Second-account denial applies to large files too.
+R23,"Clients, gallery and family access",Device attribution,hard,baseline,L7,unknown,"Audit what the server records per upload. Stock code keeps no uploader identity per file once an upload commits (EVIDENCE.md section 3, item 11)."
+R24,"Clients, gallery and family access",Deletion semantics,hard,baseline,L7,unknown,"Audit trash, retention and free-up-space behavior."
+R25,"Portability, recovery and longevity",Storage migration,hard,guard,L10,unknown,Bucket-to-bucket move must not require re-upload.
+R26,"Portability, recovery and longevity",Exit path,hard,direct,L4,partial,CLI export verifies hashes; manifests and Live Photo pairing need work.
+R27,"Portability, recovery and longevity",Disaster recovery,hard,guard,L10,unknown,Database and objects must restore consistently.
+R28,"Portability, recovery and longevity",Operations,hard,guard,L10,unknown,"Dashboards for storage, growth and per-device progress."
+R29,"Portability, recovery and longevity",Maintenance,hard,guard,L8,unknown,The fork must rebase cleanly and ship security updates.
+R30,Preferred,Existing album membership,preferred,baseline,L7,unknown,Audit stock import of Apple albums.
+R31,Preferred,Apple Photos parity,preferred,baseline,L7,unknown,"Audit favorites, hidden, edits and people."
+R32,Preferred,Cryptographic longevity,preferred,guard,L6,partial,"libsodium primitives for content; hybrid ML-KEM-768 and X25519 wraps sharing, recovery and session keys; audit status unknown."
+R33,Selection proof,Acceptance,proof,direct,L7,gap,Five demonstrations; assembled at G4.

@@ -1,0 +1,106 @@
+diff --git a/mobile/apps/photos/lib/module/upload/service/file_uploader.dart b/mobile/apps/photos/lib/module/upload/service/file_uploader.dart
+index 0e5d5cd..006ccd3 100644
+--- a/mobile/apps/photos/lib/module/upload/service/file_uploader.dart
++++ b/mobile/apps/photos/lib/module/upload/service/file_uploader.dart
+@@ -52,8 +52,10 @@ import "package:uuid/uuid.dart";
+ class FileUploader {
+   static const kMaximumConcurrentUploads = 4;
+   static const kMaximumConcurrentVideoUploads = 2;
+-  static const kMaxFileSize10Gib = 10737418240;
+-  static const kMaxFileSize20Gib = 21474836480;
++  // Self-hosted large-file build: 194 GiB of encrypted data. S3-compatible
++  // stores cap multipart uploads at 10,000 parts and we upload 20 MiB parts.
++  static const kMaxFileSize10Gib = 194 * 1024 * 1024 * 1024;
++  static const kMaxFileSize20Gib = kMaxFileSize10Gib;
+   static const kBlockedUploadsPollFrequency = Duration(seconds: 2);
+   static const _longRunningUploadThreshold = Duration(minutes: 50);
+   static const k20MBStorageBuffer = 20 * 1024 * 1024;
+diff --git a/server/pkg/controller/file.go b/server/pkg/controller/file.go
+index 146a17b..4c081de 100644
+--- a/server/pkg/controller/file.go
++++ b/server/pkg/controller/file.go
+@@ -73,9 +73,12 @@ func (c *FileController) startObjectRollback(ctx *gin.Context, file ente.File) {
+ 
+ const StorageOverflowAboveSubscriptionLimit = int64(1024 * 1024 * 50)
+ 
+-const MaxFileSize = int64(1024 * 1024 * 1024 * 10)
++// MaxFileSize is the largest encrypted object museum accepts. S3-compatible stores
++// allow at most 10,000 parts per multipart upload and the clients upload 20 MiB
++// parts, so the hard ceiling is ~195 GiB; stay just below it.
++const MaxFileSize = int64(194) * 1024 * 1024 * 1024
+ 
+-const InternalUserMaxFileSize = int64(1024 * 1024 * 1024 * 20)
++const InternalUserMaxFileSize = MaxFileSize
+ 
+ const MaxUploadURLsLimit = 50
+ 
+diff --git a/server/pkg/controller/file_size_test.go b/server/pkg/controller/file_size_test.go
+new file mode 100644
+index 0000000..4a03441
+--- /dev/null
++++ b/server/pkg/controller/file_size_test.go
+@@ -0,0 +1,48 @@
++package controller
++
++import (
++	"context"
++	"testing"
++
++	"github.com/ente/museum/ente"
++)
++
++// The size gate must not touch the database for sizes at or below the limit,
++// or above the hard ceiling, so a zero-value controller is enough here.
++func TestIsFileSizeAllowedLargeFiles(t *testing.T) {
++	const gib = int64(1024 * 1024 * 1024)
++	c := &FileController{}
++	cases := []struct {
++		name string
++		size int64
++		want bool
++	}{
++		{"1 GiB", 1 * gib, true},
++		{"10 GiB + 1 byte (old limit)", 10*gib + 1, true},
++		{"50 GiB HDR video", 50 * gib, true},
++		{"120 GiB", 120 * gib, true},
++		{"exactly MaxFileSize", MaxFileSize, true},
++		{"one byte over MaxFileSize", MaxFileSize + 1, false},
++		{"200 GiB (needs >10,000 parts of 20 MiB)", 200 * gib, false},
++	}
++	for _, tc := range cases {
++		t.Run(tc.name, func(t *testing.T) {
++			got, err := c.isFileSizeAllowed(context.Background(), 1, tc.size, ente.Photos)
++			if err != nil {
++				t.Fatalf("unexpected error: %v", err)
++			}
++			if got != tc.want {
++				t.Fatalf("isFileSizeAllowed(%d) = %v, want %v", tc.size, got, tc.want)
++			}
++		})
++	}
++}
++
++// Ten thousand 20 MiB parts is the S3 ceiling the clients are bound by.
++func TestMaxFileSizeFitsInMultipartPartLimit(t *testing.T) {
++	const partSize = int64(20 * 1024 * 1024)
++	if ceiling := partSize * int64(maxMultipartPartCount); MaxFileSize > ceiling {
++		t.Fatalf("MaxFileSize %d exceeds what %d parts of %d bytes can hold (%d)",
++			MaxFileSize, maxMultipartPartCount, partSize, ceiling)
++	}
++}
+diff --git a/web/packages/gallery/services/upload/upload-service.ts b/web/packages/gallery/services/upload/upload-service.ts
+index 9670e8a..3a20660 100644
+--- a/web/packages/gallery/services/upload/upload-service.ts
++++ b/web/packages/gallery/services/upload/upload-service.ts
+@@ -524,8 +524,9 @@ export const upload = async (
+ 
+         if (fileSize === 0) return { type: "zeroSize" };
+ 
+-        const maxFileSize =
+-            (uploadContext.isInternalUser ? 20 : 10) * 1024 * 1024 * 1024;
++        // Self-hosted large-file build: 194 GiB. S3-compatible stores cap
++        // multipart uploads at 10,000 parts and we upload 20 MiB parts.
++        const maxFileSize = 194 * 1024 * 1024 * 1024;
+         if (fileSize >= maxFileSize) return { type: "tooLarge" };
+ 
+         abortIfCancelled();

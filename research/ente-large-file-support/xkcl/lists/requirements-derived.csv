@@ -1,0 +1,9 @@
+id,parent,text,gates
+R10.1,R10,The server accepts an encrypted object of at least 194 GiB.,G1
+R10.2,R10,"The iOS client uploads a 50 GB+ asset, including an iCloud-optimized one.",G2
+R10.3,R10,"An interrupted upload resumes mid-file after app kill, network loss or server restart.",G1;G2
+R10.4,R10,The item appears in the normal timeline with a thumbnail and metadata.,G2
+R10.5,R10,"The original plays with HDR intact on iOS, macOS and Android.",G3
+R10.6,R10,The original downloads resumably and exports with a matching hash.,G1;G3
+R10.7,R10,The whole path runs over LAN or VPN with no vendor egress.,G1;G4
+R10.8,R10,A 50 GB object restores from backup and verifies by hash.,G4

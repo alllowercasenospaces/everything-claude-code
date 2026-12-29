@@ -1,0 +1,34 @@
+id,name,impact,base,lead,G0,G1,G2,G3,G4
+R01,Hosting,guard,unknown,L1,V,,,,
+R02,Open source,guard,meets,L9,R,V,,,
+R03,Zero-knowledge storage,guard,meets,L7,R,V,,,V
+R04,Key custody,guard,unknown,L10,R,,,,V
+R05,Encryption coverage,guard,unknown,L6,R,,V,,
+R06,Private processing,guard,partial,L6,R,V,,,
+R07,Offline operation,guard,partial,L6,R,V,,,V
+R08,Remote access,guard,unknown,L1,R,V,,,
+R09,Library scale,guard,unknown,L10,R,,,,V
+R10,Individual file size,direct,gap,L1,V,V,V,V,
+R11,Original fidelity,direct,unknown,L5,R,V,,V,
+R12,Apple media types,direct,unknown,L5,R,,,V,
+R13,iCloud ingest,direct,unknown,L2,R,,V,,
+R14,Unattended transfer,direct,partial,L2,R,,V,,
+R15,Completeness,baseline,unknown,L7,R,,R,,
+R16,Deduplication,baseline,unknown,L7,R,,R,,
+R17,Metadata,baseline,unknown,L7,R,,R,,
+R18,iOS and iPadOS,direct,partial,L2,V,,V,,
+R19,GrapheneOS,guard,unknown,L3,R,V,,,
+R20,macOS and Linux,guard,unknown,L4,R,V,,,
+R21,Gallery,direct,unknown,L5,R,,R,V,
+R22,Family access,guard,unknown,L7,R,,,,V
+R23,Device attribution,baseline,unknown,L7,R,,R,,
+R24,Deletion semantics,baseline,unknown,L7,R,,R,,
+R25,Storage migration,guard,unknown,L10,R,,,,V
+R26,Exit path,direct,partial,L4,R,V,,V,
+R27,Disaster recovery,guard,unknown,L10,R,,,,V
+R28,Operations,guard,unknown,L10,R,,,,V
+R29,Maintenance,guard,unknown,L8,R,,,,V
+R30,Existing album membership,baseline,unknown,L7,R,,R,,
+R31,Apple Photos parity,baseline,unknown,L7,R,,R,,
+R32,Cryptographic longevity,guard,partial,L6,R,,V,,
+R33,Acceptance,direct,gap,L7,R,,V,V,V

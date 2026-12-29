@@ -1,0 +1,13 @@
+id,name,role,scope
+L1,Server and object store,Backend engineer,"Museum limits, S3 backend, TrueNAS deployment, Postgres."
+L2,iOS client,iOS engineer,"Limit patch, build and signing, iCloud ingest, background behavior, temporary space."
+L3,Android and GrapheneOS client,Android engineer,"Build without Google services, signed distribution, large-file behavior."
+L4,"Desktop, web and CLI",Desktop engineer,"Limit patch, packages, bulk import and export, hash verification."
+L5,"Playback, download and export",Media engineer,"HDR playback of originals, ranged decrypt, resumable download, Apple media types."
+L6,"Privacy, telemetry and crypto statement",Security engineer,"Egress inventory, vendor-host removal, offline operation, server-visibility statement."
+L7,Verification and validation,Test engineer,"Fixtures, oracles, fault injection, acceptance evidence, criteria audits."
+L8,"Build, release and supply chain",Release engineer,"Fork model, CI, reproducible builds, signing, provenance."
+L9,"Legal, licensing and governance",Programme owner,"AGPL, trademarks, platform terms, contribution rules."
+L10,"Operations, recovery and capacity",Platform engineer,"Monitoring, backup, disaster recovery, capacity, runbooks, migration."
+L11,Upstream and community,Programme owner,"Discussion, evidence, maintainer engagement, upstreamable design."
+L12,Contingency and competitor watch,Analyst,"Stingle spike, hybrid fallback, competitor re-checks."
